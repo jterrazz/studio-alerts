@@ -57,9 +57,11 @@ describe('alert-message', () => {
                     CONTEXT,
                 ],
                 color: '#E01E5A',
+                fallback:
+                    '🔴 signews-api · Event-loop lag high: Requests wait on a blocked event loop.',
             },
             mark: { ...MARK, status: 'firing' },
-            text: '<!here> 🔴 signews-api · Event-loop lag high: Requests wait on a blocked event loop.',
+            text: '<!here>',
         });
     });
 
@@ -67,8 +69,9 @@ describe('alert-message', () => {
         // Given - the critical fixture, refreshing a message already posted
         const message = firingMessage(firingAlert(), { firstPost: false });
 
-        // Then - the same fallback, with no ping
-        expect(message.text).toBe(
+        // Then - nothing above the attachment, whose fallback is unchanged
+        expect(message.text).toBe('');
+        expect(message.attachment?.fallback).toBe(
             '🔴 signews-api · Event-loop lag high: Requests wait on a blocked event loop.',
         );
     });
@@ -84,12 +87,14 @@ describe('alert-message', () => {
 
         // Then - an orange marker and bar, a WARNING badge, no ping, and a rule in no folder
         expect([
+            message.attachment?.fallback,
             message.text,
             message.attachment?.color,
             message.attachment?.blocks[0],
             message.attachment?.blocks.at(-1),
         ]).toStrictEqual([
             '🟠 Disk almost full: Requests wait on a blocked event loop.',
+            '',
             '#ECB22E',
             section('🟠 *Disk almost full*  `WARNING`'),
             {
@@ -119,9 +124,10 @@ describe('alert-message', () => {
                     },
                 ],
                 color: '#E01E5A',
+                fallback: '🔴 Disk almost full',
             },
             mark: { ...MARK, status: 'firing' },
-            text: '🔴 Disk almost full',
+            text: '',
         });
     });
 
@@ -163,7 +169,7 @@ describe('alert-message', () => {
         );
 
         // Then - every one escaped, in the fallback and in each block
-        expect([message.text, message.attachment?.blocks]).toStrictEqual([
+        expect([message.attachment?.fallback, message.attachment?.blocks]).toStrictEqual([
             '🔴 a&amp;b · Errors &lt;5xx&gt;: &lt;!channel&gt; p99 &gt; 2s',
             [
                 section('🔴 *a&amp;b · Errors &lt;5xx&gt;*  `CRITICAL`'),
@@ -201,9 +207,10 @@ describe('alert-message', () => {
                     CONTEXT,
                 ],
                 color: '#2EB67D',
+                fallback: '🟢 Resolved · signews-api · Event-loop lag high',
             },
             mark: { ...MARK, status: 'resolved' },
-            text: '🟢 Resolved · signews-api · Event-loop lag high',
+            text: '',
         });
     });
 

@@ -81,9 +81,11 @@ describe('relay', () => {
                             },
                         ],
                         color: '#E01E5A',
+                        fallback:
+                            '🔴 signews-api · Event-loop lag high: Requests wait on a blocked event loop.',
                     },
                     mark: { ...INCIDENT, status: 'firing' },
-                    text: '<!here> 🔴 signews-api · Event-loop lag high: Requests wait on a blocked event loop.',
+                    text: '<!here>',
                 },
                 method: 'post',
             },
@@ -138,8 +140,9 @@ describe('relay', () => {
             { method: 'readHistory', query: { cursor: undefined, oldest: 1_792_915_140 } },
             {
                 message: {
+                    attachment: { fallback: '🟢 Resolved · signews-api · Event-loop lag high' },
                     mark: { ...INCIDENT, status: 'resolved' },
-                    text: '🟢 Resolved · signews-api · Event-loop lag high',
+                    text: '',
                 },
                 method: 'update',
                 ts: '1792915201.000100',

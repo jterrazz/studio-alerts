@@ -62,6 +62,7 @@ const METADATA = {
 const ATTACHMENT: SlackAttachment = {
     blocks: [{ text: { text: 'hi', type: 'mrkdwn' }, type: 'section' }],
     color: '#E01E5A',
+    fallback: 'hi',
 };
 
 const HISTORY_URL =

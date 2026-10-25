@@ -21,13 +21,16 @@ export interface SlackMessage {
     /** The attachment holding the blocks, so the colour bar shows. */
     attachment?: SlackAttachment;
     mark?: IncidentMark;
-    /** What a notification and a client without blocks show. */
+    /** The line shown above the attachment: empty for an alert, whose attachment says everything, but for the
+     * mention that pings the channel, which Slack ignores inside an attachment. */
     text: string;
 }
 
 export interface SlackAttachment {
     blocks: SlackBlock[];
     color: string;
+    /** What a notification and a client without blocks show in the attachment's place. */
+    fallback: string;
 }
 
 export type SlackBlock =

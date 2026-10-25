@@ -33,13 +33,18 @@ export function firingMessage(alert: Alert, { firstPost }: { firstPost: boolean 
         ...actionsOf([panelButton(alert), runbookButton(alert), silenceButton(alert)]),
         contextOf(alert),
     ];
-    // invariant: only the post that opens a critical incident pings; an update of it never notifies.
-    const ping = firstPost && severity === 'critical' ? '<!here> ' : '';
+    // invariant: only the post that opens a critical incident pings; an update of it never notifies. The mention is
+    // the one line above the attachment: anything more there repeats what the attachment already says.
+    const ping = firstPost && severity === 'critical' ? '<!here>' : '';
 
     return {
-        attachment: { blocks, color: COLOURS[severity] },
+        attachment: {
+            blocks,
+            color: COLOURS[severity],
+            fallback: `${MARKERS[severity]} ${title}${summary === undefined ? '' : `: ${summary}`}`,
+        },
         mark: { ...incidentOf(alert), status: 'firing' },
-        text: `${ping}${MARKERS[severity]} ${title}${summary === undefined ? '' : `: ${summary}`}`,
+        text: ping,
     };
 }
 
@@ -56,9 +61,9 @@ export function resolvedMessage(alert: Alert): SlackMessage {
     ];
 
     return {
-        attachment: { blocks, color: COLOURS.resolved },
+        attachment: { blocks, color: COLOURS.resolved, fallback: `🟢 Resolved · ${title}` },
         mark: { ...incidentOf(alert), status: 'resolved' },
-        text: `🟢 Resolved · ${title}`,
+        text: '',
     };
 }
 
