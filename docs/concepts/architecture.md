@@ -12,11 +12,17 @@ The relay takes Grafana's webhook contact point instead and speaks to Slack with
 
 An incident is an alert's `fingerprint` (Grafana's hash of its labels: one rule over one series) and its `startsAt`. The fingerprint alone is not enough: a series that fires, resolves and fires again keeps its fingerprint, and the second firing is a new incident with a new message. `startsAt` is kept as Grafana sends it, normalised to ISO text, so every notification of one incident names it identically.
 
+## One channel per severity
+
+A critical incident and a warning ask different things of a reader. A critical one pages: someone stops what they are doing, so its channel notifies on every message, on every device, at any hour. A warning is read during the day, between other work, and its channel is muted or set to badge only. Slack's notification settings are per channel, not per message, so the only way to give the two their own behaviour is to give them their own channel: `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING`, each falling back to `SLACK_CHANNEL_ID` for a local run with one test channel.
+
+The use case picks the channel from the alert's severity (`severityOf`: `critical`, else warning) and hands it to every Slack call for that alert: the lookup, the post, the edit and the thread reply all target it, so an incident's whole life is in one channel. A rule whose severity label changes mid-incident is looked up in the other channel and opens a second message there; a rule's severity is fixed when it is written, and this is accepted rather than searched for across both.
+
 ## The lookup: the channel is the state
 
 The relay stores nothing. Every message it posts carries Slack message metadata, `{ event_type: "grafana_alert", event_payload: { fingerprint, starts_at, status } }`, and finding an incident's message is reading the channel back:
 
-1. `conversations.history` on the channel with `include_all_metadata=true`, `oldest` set to `startsAt` minus 60 seconds, 200 messages a page.
+1. `conversations.history` on the channel of the alert's severity, with `include_all_metadata=true`, `oldest` set to `startsAt` minus 60 seconds, 200 messages a page.
 2. The first message whose metadata names the same `fingerprint` and `starts_at` is the incident's.
 3. Following `next_cursor`, at most five pages. Past a thousand messages since the incident started, it is treated as unposted.
 
@@ -65,9 +71,9 @@ src/
 ├── domain/alert/                # the alert, its severity, title, environment, incident and duration
 ├── application/
 │   ├── ports/inbound/           # the server and the configuration
-│   ├── ports/outbound/          # SlackPort: post, update, readHistory, in the relay's terms
+│   ├── ports/outbound/          # SlackPort: post, update, readHistory, each naming its channel
 │   ├── messages/                # Block Kit rendering of the firing, resolved and reply forms
-│   └── use-cases/               # RelayAlertsUseCase: lookup, then post, edit or reply
+│   └── use-cases/               # RelayAlertsUseCase: pick the channel, look up, then post, edit or reply
 ├── infrastructure/
 │   ├── inbound/server/          # Hono: /health, and /grafana with the webhook's zod schema
 │   ├── inbound/configuration/   # the environment, read once, fail fast

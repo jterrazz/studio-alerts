@@ -4,7 +4,7 @@ A relay between Grafana alerting and Slack. Grafana's Slack integration cannot e
 
 ```bash
 make install
-SLACK_BOT_TOKEN=xoxb-... SLACK_CHANNEL_ID=C0... npm run dev
+SLACK_BOT_TOKEN=xoxb-... SLACK_CHANNEL_ID=C0... npm run dev   # one channel for both severities
 make check
 ```
 

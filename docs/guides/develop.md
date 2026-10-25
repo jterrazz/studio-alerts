@@ -17,7 +17,7 @@ Node 24 (`.nvmrc`, `engines.node`), npm, ES modules; every relative import carri
 
 ```bash
 make install    # npm ci
-npm run dev     # typescript dev, with SLACK_BOT_TOKEN and SLACK_CHANNEL_ID in the environment
+npm run dev     # typescript dev, with SLACK_BOT_TOKEN and SLACK_CHANNEL_ID (both severities) in the environment
 make build      # typescript build: dist/index.js
 make lint       # typescript check, the gate below
 make fix        # typescript fix: formats, sorts, applies the safe fixes
@@ -25,7 +25,7 @@ make test       # typescript test: the module tests and the api specs
 make check      # lint, test, mutation: the whole verdict
 ```
 
-`npm run dev` posts to a real Slack channel: point it at a test channel and a bot invited there. A notification can be sent by hand with `curl -X POST localhost:8080/grafana -H 'content-type: application/json' -d @specs/api/grafana/create/__requests__/firing.json`.
+`npm run dev` posts to a real Slack channel: point `SLACK_CHANNEL_ID` at a test channel and invite the bot there; both severities fall back to it. A notification can be sent by hand with `curl -X POST localhost:8080/grafana -H 'content-type: application/json' -d @specs/api/grafana/create/__requests__/firing.json`.
 
 ## The gate
 

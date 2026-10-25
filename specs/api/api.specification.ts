@@ -16,7 +16,10 @@ export const { api, cleanup } = await specification.api({
             {
                 http: { host: '127.0.0.1', port: 0 },
                 logger: { level: 'silent' },
-                slack: { botToken: 'xoxb-spec', channelId: 'C0ALERTS' },
+                slack: {
+                    botToken: 'xoxb-spec',
+                    channels: { critical: 'C0CRITICAL', warning: 'C0WARNING' },
+                },
             },
             { slack: testSlack },
         );

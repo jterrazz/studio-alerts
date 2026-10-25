@@ -1,15 +1,15 @@
 import type { AlertStatus, Incident } from '../../../domain/alert/alert.js';
 
-/** The channel the relay writes to, as the Slack Web API exposes it. Every method rejects when Slack refuses or cannot be reached. */
+/** The channels the relay writes to, as the Slack Web API exposes them. Every method rejects when Slack refuses or cannot be reached. */
 export interface SlackPort {
-    /** Posts a message to the channel, or into a thread when `threadTs` is set, and resolves to its `ts`. */
-    post: (message: SlackMessage, threadTs?: string) => Promise<string>;
+    /** Posts a message to the channel, or into a thread of it when `threadTs` is set, and resolves to its `ts`. */
+    post: (channel: string, message: SlackMessage, threadTs?: string) => Promise<string>;
 
     /** One page of the channel's messages posted at or after `oldest` (unix seconds), newest first. */
-    readHistory: (query: HistoryQuery) => Promise<HistoryPage>;
+    readHistory: (channel: string, query: HistoryQuery) => Promise<HistoryPage>;
 
-    /** Replaces the text, the attachment and the mark of the message at `ts`. */
-    update: (ts: string, message: SlackMessage) => Promise<void>;
+    /** Replaces the text, the attachment and the mark of the message at `ts` in the channel. */
+    update: (channel: string, ts: string, message: SlackMessage) => Promise<void>;
 }
 
 /** The mark a message carries so a later notification can find it again: which incident, in which state. */

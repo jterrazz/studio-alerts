@@ -1,7 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
-import type { SlackConfiguration } from '../../../application/ports/inbound/configuration.port.js';
 import type {
     HistoryPage,
     HistoryQuery,
@@ -58,19 +57,19 @@ const NODE_TRANSPORT: Transport = {
     },
 };
 
-/** The Slack Web API over HTTPS with a bot token, writing to the one configured channel. */
+/** The Slack Web API over HTTPS with a bot token, writing to whichever channel each call names. */
 export class SlackWebApi implements SlackPort {
-    private readonly configuration: SlackConfiguration;
+    private readonly botToken: string;
     private readonly transport: Transport;
 
-    constructor(configuration: SlackConfiguration, transport?: Transport) {
-        this.configuration = configuration;
+    constructor(botToken: string, transport?: Transport) {
+        this.botToken = botToken;
         this.transport = transport ?? NODE_TRANSPORT;
     }
 
-    async post(message: SlackMessage, threadTs?: string): Promise<string> {
+    async post(channel: string, message: SlackMessage, threadTs?: string): Promise<string> {
         const answer = await this.write('chat.postMessage', {
-            ...this.wireOf(message),
+            ...wireOf(channel, message),
             ...(threadTs === undefined ? {} : { thread_ts: threadTs }),
         });
 
@@ -78,9 +77,9 @@ export class SlackWebApi implements SlackPort {
     }
 
     // outside: conversations.history is a read method, which Slack takes as a query string, not as a JSON body.
-    async readHistory({ cursor, oldest }: HistoryQuery): Promise<HistoryPage> {
+    async readHistory(channel: string, { cursor, oldest }: HistoryQuery): Promise<HistoryPage> {
         const query = new URLSearchParams({
-            channel: this.configuration.channelId,
+            channel,
             include_all_metadata: 'true',
             limit: String(PAGE_LIMIT),
             oldest: String(oldest),
@@ -103,8 +102,8 @@ export class SlackWebApi implements SlackPort {
         };
     }
 
-    async update(ts: string, message: SlackMessage): Promise<void> {
-        await this.write('chat.update', { ...this.wireOf(message), ts });
+    async update(channel: string, ts: string, message: SlackMessage): Promise<void> {
+        await this.write('chat.update', { ...wireOf(channel, message), ts });
     }
 
     private async write(method: string, body: Record<string, unknown>): Promise<unknown> {
@@ -119,7 +118,7 @@ export class SlackWebApi implements SlackPort {
     ): Promise<unknown> {
         const name = path.split('?')[0] ?? path;
         const headers: Record<string, string> = {
-            authorization: `Bearer ${this.configuration.botToken}`,
+            authorization: `Bearer ${this.botToken}`,
             ...(body === undefined ? {} : { 'content-type': 'application/json; charset=utf-8' }),
         };
         const request = async (): Promise<Response> =>
@@ -146,15 +145,18 @@ export class SlackWebApi implements SlackPort {
 
         return answer;
     }
+}
 
-    private wireOf({ attachment, mark, text }: SlackMessage): Record<string, unknown> {
-        return {
-            channel: this.configuration.channelId,
-            text,
-            ...(attachment === undefined ? {} : { attachments: [attachment] }),
-            ...(mark === undefined ? {} : { metadata: metadataOf(mark) }),
-        };
-    }
+function wireOf(
+    channel: string,
+    { attachment, mark, text }: SlackMessage,
+): Record<string, unknown> {
+    return {
+        channel,
+        text,
+        ...(attachment === undefined ? {} : { attachments: [attachment] }),
+        ...(mark === undefined ? {} : { metadata: metadataOf(mark) }),
+    };
 }
 
 function metadataOf({ fingerprint, startsAt, status }: IncidentMark) {

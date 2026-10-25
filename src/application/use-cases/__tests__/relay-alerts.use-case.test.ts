@@ -9,28 +9,40 @@ import { RelayAlertsUseCase } from '../relay-alerts.use-case.js';
 // value: 08:00 UTC, the fixtures' start, minus the minute of clock drift the lookup reads back.
 const OLDEST = 1_792_915_140;
 
-const FIRST_PAGE = { method: 'readHistory', query: { cursor: undefined, oldest: OLDEST } };
+const CRITICAL = 'C0CRITICAL';
+
+const WARNING = 'C0WARNING';
+
+const FIRST_PAGE = {
+    channel: CRITICAL,
+    method: 'readHistory',
+    query: { cursor: undefined, oldest: OLDEST },
+};
 
 const MARK = { fingerprint: 'a1b2c3d4e5f60718', startsAt: '2026-10-25T08:00:00.000Z' };
 
 const POSTED_TS = '1792915201.000100';
 
 class RecordingLogger extends NoopLoggerAdapter {
-    readonly errors: { message: string; meta: Record<string, unknown> | undefined }[] = [];
+    readonly errors: {
+        message: string;
+        meta: Record<string, unknown> | undefined;
+    }[] = [];
 
     override error(message: string, meta?: Record<string, unknown>): void {
         this.errors.push({ message, meta });
     }
 }
 
-function relayOver(...held: Parameters<TestSlack['holds']>[0][]) {
+function relayOver(...held: Parameters<TestSlack['holds']>[1][]) {
     const slack = new TestSlack();
     for (const message of held) {
-        slack.holds(message);
+        slack.holds(CRITICAL, message);
     }
     const logger = new RecordingLogger();
+    const channels = { critical: CRITICAL, warning: WARNING };
 
-    return { logger, relay: new RelayAlertsUseCase(slack, logger), slack };
+    return { logger, relay: new RelayAlertsUseCase(slack, channels, logger), slack };
 }
 
 function buriedUnder(count: number) {
@@ -55,7 +67,11 @@ describe('RelayAlertsUseCase', () => {
         });
         expect(slack.calls).toStrictEqual([
             FIRST_PAGE,
-            { message: firingMessage(firingAlert(), { firstPost: true }), method: 'post' },
+            {
+                channel: CRITICAL,
+                message: firingMessage(firingAlert(), { firstPost: true }),
+                method: 'post',
+            },
         ]);
     });
 
@@ -71,6 +87,7 @@ describe('RelayAlertsUseCase', () => {
         expect(slack.calls).toStrictEqual([
             FIRST_PAGE,
             {
+                channel: CRITICAL,
                 message: firingMessage(firingAlert(), { firstPost: false }),
                 method: 'update',
                 ts: POSTED_TS,
@@ -96,6 +113,7 @@ describe('RelayAlertsUseCase', () => {
 
         // Then - none of them is the incident's: a new message opens it
         expect(slack.calls.at(-1)).toStrictEqual({
+            channel: CRITICAL,
             message: firingMessage(firingAlert(), { firstPost: true }),
             method: 'post',
         });
@@ -112,8 +130,18 @@ describe('RelayAlertsUseCase', () => {
         });
         expect(slack.calls).toStrictEqual([
             FIRST_PAGE,
-            { message: resolvedMessage(resolvedAlert()), method: 'update', ts: POSTED_TS },
-            { message: resolutionReply(resolvedAlert()), method: 'post', threadTs: POSTED_TS },
+            {
+                channel: CRITICAL,
+                message: resolvedMessage(resolvedAlert()),
+                method: 'update',
+                ts: POSTED_TS,
+            },
+            {
+                channel: CRITICAL,
+                message: resolutionReply(resolvedAlert()),
+                method: 'post',
+                threadTs: POSTED_TS,
+            },
         ]);
     });
 
@@ -129,7 +157,12 @@ describe('RelayAlertsUseCase', () => {
         // Then - the message refreshed, no second reply
         expect(slack.calls).toStrictEqual([
             FIRST_PAGE,
-            { message: resolvedMessage(resolvedAlert()), method: 'update', ts: POSTED_TS },
+            {
+                channel: CRITICAL,
+                message: resolvedMessage(resolvedAlert()),
+                method: 'update',
+                ts: POSTED_TS,
+            },
         ]);
     });
 
@@ -142,7 +175,7 @@ describe('RelayAlertsUseCase', () => {
         // Then - the resolved form, as a new message
         expect(slack.calls).toStrictEqual([
             FIRST_PAGE,
-            { message: resolvedMessage(resolvedAlert()), method: 'post' },
+            { channel: CRITICAL, message: resolvedMessage(resolvedAlert()), method: 'post' },
         ]);
     });
 
@@ -155,8 +188,9 @@ describe('RelayAlertsUseCase', () => {
         // Then - two pages read, then the message updated
         expect(slack.calls).toStrictEqual([
             FIRST_PAGE,
-            { method: 'readHistory', query: { cursor: '1', oldest: OLDEST } },
+            { channel: CRITICAL, method: 'readHistory', query: { cursor: '1', oldest: OLDEST } },
             {
+                channel: CRITICAL,
                 message: firingMessage(firingAlert(), { firstPost: false }),
                 method: 'update',
                 ts: POSTED_TS,
@@ -242,5 +276,52 @@ describe('RelayAlertsUseCase', () => {
             relayed: 0,
         });
         expect(slack.calls).toStrictEqual([FIRST_PAGE]);
+    });
+
+    test('a warning lives in the warning channel: looked up, posted and resolved there', async () => {
+        // Given - a warning of the series already posted in the warning channel, and a critical copy elsewhere
+        const { relay, slack } = relayOver({ mark: { ...MARK, status: 'firing' }, ts: POSTED_TS });
+        slack.holds(WARNING, { mark: { ...MARK, status: 'firing' }, ts: '1792915209.000100' });
+        const warning = resolvedAlert({
+            labels: { alertname: 'Disk almost full', severity: 'warning' },
+        });
+
+        await relay.execute([warning]);
+
+        // Then - every call names the warning channel, the reply included
+        expect(slack.calls).toStrictEqual([
+            { ...FIRST_PAGE, channel: WARNING },
+            {
+                channel: WARNING,
+                message: resolvedMessage(warning),
+                method: 'update',
+                ts: '1792915209.000100',
+            },
+            {
+                channel: WARNING,
+                message: resolutionReply(warning),
+                method: 'post',
+                threadTs: '1792915209.000100',
+            },
+        ]);
+    });
+
+    test('a critical alert and a warning of one notification each go to their own channel', async () => {
+        // Given - two empty channels, and a notification holding one alert of each severity
+        const { relay, slack } = relayOver();
+        const warning = firingAlert({
+            fingerprint: 'f0e1d2c3b4a59687',
+            labels: { alertname: 'Disk almost full', severity: 'warning' },
+        });
+
+        await relay.execute([firingAlert(), warning]);
+
+        // Then - the critical alert read and posted in its channel, the warning in its own
+        expect(slack.calls.map(({ channel, method }) => [method, channel])).toStrictEqual([
+            ['readHistory', CRITICAL],
+            ['post', CRITICAL],
+            ['readHistory', WARNING],
+            ['post', WARNING],
+        ]);
     });
 });

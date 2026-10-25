@@ -20,14 +20,15 @@ export type App = AsyncDisposable & {
     server: HonoServer & ServerPort;
 };
 
-/** Builds the app: the logger, the Slack channel unless one is handed in, the use case, and the server in front of it. */
+/** Builds the app: the logger, the Slack client unless one is handed in, the use case, and the server in front of it. */
 export function compose(
     configuration: Configuration = configurationFrom(process.env),
     overrides: Partial<Ports> = {},
 ): App {
     const logger = createLogger({ level: configuration.logger.level });
-    const slack = overrides.slack ?? new SlackWebApi(configuration.slack);
-    const server = new HonoServer(logger, new RelayAlertsUseCase(slack, logger));
+    const slack = overrides.slack ?? new SlackWebApi(configuration.slack.botToken);
+    const relayAlerts = new RelayAlertsUseCase(slack, configuration.slack.channels, logger);
+    const server = new HonoServer(logger, relayAlerts);
 
     return {
         [Symbol.asyncDispose]: async () => {

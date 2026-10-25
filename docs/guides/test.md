@@ -15,7 +15,7 @@ A module test has one `describe`, titled with its subject, and every test narrat
 
 ## The Slack fake
 
-`specs/api/__setup__/slack.adapter.ts` is `TestSlack`, a `SlackPort` in memory: it records every call in order (`calls`), serves its messages newest first by pages of `pageSize` with a numeric cursor, places a message posted before the test (`holds`), and refuses one method on demand (`refuses`), as Slack does with `ok: false`. The use case's module test and the api specs both stand on it, so the lookup, the edit, the reply and the 502 are proven against one channel model.
+`specs/api/__setup__/slack.adapter.ts` is `TestSlack`, a `SlackPort` in memory: it records every call in order with the channel it named (`calls`), serves each channel's messages newest first by pages of `pageSize` with a numeric cursor, places a message in a channel as if posted before the test (`holds`), and refuses one method on demand (`refuses`), as Slack does with `ok: false`. The use case's module test and the api specs both stand on it, so the lookup, the edit, the reply and the 502 are proven against one workspace model, and so is which channel each severity lands in.
 
 The api runner, `specs/api/api.specification.ts`, composes the app with a literal configuration and hands `testSlack` in place of the Slack port through `compose(configuration, { slack })`. The runner is evaluated again before each spec file, so the fake is fresh per file, and each test resets it in its own Given. A spec's request is Grafana's own payload, unknown fields included: `specs/api/grafana/create/__requests__/firing.json`, which two spec files send, and the resolved notification written in the one test that sends it.
 

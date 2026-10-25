@@ -30,7 +30,7 @@ function slackAnswering(...replies: Response[]) {
             await Promise.resolve();
         },
     };
-    const slack = new SlackWebApi({ botToken: 'xoxb-test', channelId: 'C0ALERTS' }, transport);
+    const slack = new SlackWebApi('xoxb-test', transport);
 
     return { sent, slack, waited };
 }
@@ -74,9 +74,9 @@ describe('SlackWebApi', () => {
         const { sent, slack } = slackAnswering(ok({ ts: '1792915201.000100' }));
 
         // Then - one JSON post to the channel, its ts returned
-        await expect(slack.post({ attachment: ATTACHMENT, mark: MARK, text: 'hi' })).resolves.toBe(
-            '1792915201.000100',
-        );
+        await expect(
+            slack.post('C0ALERTS', { attachment: ATTACHMENT, mark: MARK, text: 'hi' }),
+        ).resolves.toBe('1792915201.000100');
         expect(sent).toStrictEqual([
             {
                 body: {
@@ -93,15 +93,15 @@ describe('SlackWebApi', () => {
         ]);
     });
 
-    test('a reply goes into the thread, with neither attachment nor metadata', async () => {
-        // Given - a Slack that accepts the reply
+    test('a reply goes into the thread of the channel it names, with neither attachment nor metadata', async () => {
+        // Given - a Slack that accepts a reply in the warning channel
         const { sent, slack } = slackAnswering(ok({ ts: '1792920301.000100' }));
 
-        await slack.post({ text: 'Resolved' }, '1792915201.000100');
+        await slack.post('C0WARNING', { text: 'Resolved' }, '1792915201.000100');
 
         // Then - the text alone, under the thread's ts
         expect(sent.map(({ body }) => body)).toStrictEqual([
-            { channel: 'C0ALERTS', text: 'Resolved', thread_ts: '1792915201.000100' },
+            { channel: 'C0WARNING', text: 'Resolved', thread_ts: '1792915201.000100' },
         ]);
     });
 
@@ -109,7 +109,11 @@ describe('SlackWebApi', () => {
         // Given - a Slack that accepts the edit
         const { sent, slack } = slackAnswering(ok({ ts: '1792915201.000100' }));
 
-        await slack.update('1792915201.000100', { attachment: ATTACHMENT, mark: MARK, text: 'hi' });
+        await slack.update('C0ALERTS', '1792915201.000100', {
+            attachment: ATTACHMENT,
+            mark: MARK,
+            text: 'hi',
+        });
 
         // Then - one chat.update naming the message
         expect(sent).toStrictEqual([
@@ -144,7 +148,7 @@ describe('SlackWebApi', () => {
 
         // Then - one GET with the metadata asked for, the relay's mark alone decoded
         await expect(
-            slack.readHistory({ cursor: undefined, oldest: 1_792_915_140 }),
+            slack.readHistory('C0ALERTS', { cursor: undefined, oldest: 1_792_915_140 }),
         ).resolves.toStrictEqual({
             messages: [{ mark: MARK, ts: '3.0' }, { ts: '2.0' }, { ts: '1.0' }],
             nextCursor: 'bmV4dA==',
@@ -168,8 +172,8 @@ describe('SlackWebApi', () => {
         );
 
         const pages = [
-            await slack.readHistory({ cursor: 'bmV4dA==', oldest: 1 }),
-            await slack.readHistory({ cursor: undefined, oldest: 1 }),
+            await slack.readHistory('C0ALERTS', { cursor: 'bmV4dA==', oldest: 1 }),
+            await slack.readHistory('C0ALERTS', { cursor: undefined, oldest: 1 }),
         ];
 
         // Then - the cursor sent encoded, and neither page names a next one
@@ -184,7 +188,7 @@ describe('SlackWebApi', () => {
         const { slack } = slackAnswering(Response.json({ error: 'channel_not_found', ok: false }));
 
         // Then - the call rejects, naming the method and the error
-        await expect(slack.update('1.0', { text: 'hi' })).rejects.toThrow(
+        await expect(slack.update('C0ALERTS', '1.0', { text: 'hi' })).rejects.toThrow(
             new SlackError('chat.update', 'channel_not_found'),
         );
     });
@@ -194,9 +198,9 @@ describe('SlackWebApi', () => {
         const { slack } = slackAnswering(Response.json({ ok: false }));
 
         // Then - the call rejects all the same
-        await expect(slack.readHistory({ cursor: undefined, oldest: 1 })).rejects.toThrow(
-            new SlackError('conversations.history', 'unknown error'),
-        );
+        await expect(
+            slack.readHistory('C0ALERTS', { cursor: undefined, oldest: 1 }),
+        ).rejects.toThrow(new SlackError('conversations.history', 'unknown error'));
     });
 
     test('an HTTP error rejects with its status', async () => {
@@ -204,7 +208,7 @@ describe('SlackWebApi', () => {
         const { slack } = slackAnswering(new Response('bad gateway', { status: 502 }));
 
         // Then - the call rejects with the status
-        await expect(slack.post({ text: 'hi' })).rejects.toThrow(
+        await expect(slack.post('C0ALERTS', { text: 'hi' })).rejects.toThrow(
             new SlackError('chat.postMessage', 'HTTP 502'),
         );
     });
@@ -213,7 +217,7 @@ describe('SlackWebApi', () => {
         // Given - a rate limit of three seconds, then an answer
         const { sent, slack, waited } = slackAnswering(limited('3'), ok({ ts: '1.0' }));
 
-        const ts = await slack.post({ text: 'hi' });
+        const ts = await slack.post('C0ALERTS', { text: 'hi' });
 
         // Then - three seconds waited, the post sent again and answered
         expect([ts, waited, sent.length]).toStrictEqual(['1.0', [3000], 2]);
@@ -223,7 +227,7 @@ describe('SlackWebApi', () => {
         // Given - a rate limit that names no wait
         const { slack, waited } = slackAnswering(limited(), ok({ ts: '1.0' }));
 
-        await slack.post({ text: 'hi' });
+        await slack.post('C0ALERTS', { text: 'hi' });
 
         // Then - one second waited
         expect(waited).toStrictEqual([1000]);
@@ -234,7 +238,7 @@ describe('SlackWebApi', () => {
         const { slack, waited } = slackAnswering(limited('1'), limited('1'));
 
         // Then - one wait, then the call rejects
-        await expect(slack.post({ text: 'hi' })).rejects.toThrow(
+        await expect(slack.post('C0ALERTS', { text: 'hi' })).rejects.toThrow(
             new SlackError('chat.postMessage', 'HTTP 429'),
         );
         expect(waited).toStrictEqual([1000]);

@@ -6,7 +6,7 @@ How a change reaches the cluster. There is no version to cut: the relay ships as
 
 1. **The gate.** `.github/workflows/validate.yaml` runs the shared `jterrazz-actions` validate workflow on every pull request into `main`: the same `make check` the [Develop](develop.md) loop ends on.
 2. **The image.** `.github/workflows/build-and-deploy.yaml` runs `jterrazz-actions`' `release-docker` workflow on every push to `main` (and on a `v*` tag): it builds `jterrazz-alerts` from the `Dockerfile` (`npm ci`, `npm run build`, then the production dependencies alone, on `node:24-alpine`, as a non-root user) and pushes it to the platform registry.
-3. **The rollout.** The same workflow deploys `.infrastructure/application.yaml` through the platform's `app` chart, as the repository's GitHub OIDC identity: namespace `jterrazz-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the two Slack secrets synced from Infisical `/jterrazz-alerts`, the `otel-collector` wiring, and a NetworkPolicy that admits `platform-telemetry`, Grafana's namespace.
+3. **The rollout.** The same workflow deploys `.infrastructure/application.yaml` through the platform's `app` chart, as the repository's GitHub OIDC identity: namespace `jterrazz-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from Infisical `/jterrazz-alerts`, the `otel-collector` wiring, and a NetworkPolicy that admits `platform-telemetry`, Grafana's namespace.
 
 ## The URL Grafana calls
 

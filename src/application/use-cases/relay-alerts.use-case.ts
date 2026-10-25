@@ -1,8 +1,9 @@
 import type { LoggerPort } from '@jterrazz/telemetry';
 
-import { incidentOf } from '../../domain/alert/alert.js';
+import { incidentOf, severityOf } from '../../domain/alert/alert.js';
 import type { Alert } from '../../domain/alert/alert.js';
 import { firingMessage, resolutionReply, resolvedMessage } from '../messages/alert-message.js';
+import type { SlackChannels } from '../ports/inbound/configuration.port.js';
 import type { PostedMessage, SlackPort } from '../ports/outbound/slack.port.js';
 
 // value: a message is posted after the alert started, but Grafana's startsAt and Slack's ts come from two
@@ -21,11 +22,13 @@ export interface RelayOutcome {
 
 /** Turns each alert of a Grafana notification into the one Slack message of its incident: posted, refreshed, or resolved. */
 export class RelayAlertsUseCase {
+    private readonly channels: SlackChannels;
     private readonly logger: LoggerPort;
     private readonly slack: SlackPort;
 
-    constructor(slack: SlackPort, logger: LoggerPort) {
+    constructor(slack: SlackPort, channels: SlackChannels, logger: LoggerPort) {
         this.slack = slack;
+        this.channels = channels;
         this.logger = logger;
     }
 
@@ -49,34 +52,41 @@ export class RelayAlertsUseCase {
         return { failed: alerts.length - relayed, relayed };
     }
 
+    // hazard: the channel follows the severity label, so a rule whose severity changes mid-incident is
+    // looked up in the other channel and opens a second message there.
     private async relay(alert: Alert): Promise<void> {
-        const posted = await this.find(alert);
+        const channel = this.channels[severityOf(alert)];
+        const posted = await this.lookup(channel, alert);
         if (alert.status === 'firing') {
             await (posted === undefined
-                ? this.slack.post(firingMessage(alert, { firstPost: true }))
-                : this.slack.update(posted.ts, firingMessage(alert, { firstPost: false })));
+                ? this.slack.post(channel, firingMessage(alert, { firstPost: true }))
+                : this.slack.update(
+                      channel,
+                      posted.ts,
+                      firingMessage(alert, { firstPost: false }),
+                  ));
             return;
         }
         if (posted === undefined) {
             // invariant: an incident that fired while the relay was down still ends with a message.
-            await this.slack.post(resolvedMessage(alert));
+            await this.slack.post(channel, resolvedMessage(alert));
             return;
         }
-        await this.slack.update(posted.ts, resolvedMessage(alert));
+        await this.slack.update(channel, posted.ts, resolvedMessage(alert));
         // invariant: a resend of a resolution (a Grafana retry, a repeat) finds the message already
         // resolved, and leaves the thread with the one reply it has.
         if (posted.mark?.status === 'firing') {
-            await this.slack.post(resolutionReply(alert), posted.ts);
+            await this.slack.post(channel, resolutionReply(alert), posted.ts);
         }
     }
 
     // invariant: the channel is the only state: the incident's message is the one whose mark names it.
-    private async find(alert: Alert): Promise<PostedMessage | undefined> {
+    private async lookup(channel: string, alert: Alert): Promise<PostedMessage | undefined> {
         const { fingerprint, startsAt } = incidentOf(alert);
         const oldest = Math.floor(alert.startsAt.getTime() / 1000) - LOOKBACK_SECONDS;
         let cursor: string | undefined;
         for (let page = 0; page < MAX_PAGES; page += 1) {
-            const history = await this.slack.readHistory({ cursor, oldest });
+            const history = await this.slack.readHistory(channel, { cursor, oldest });
             const posted = history.messages.find(
                 ({ mark }) => mark?.fingerprint === fingerprint && mark.startsAt === startsAt,
             );
