@@ -1,0 +1,65 @@
+import type { AlertStatus, Incident } from '../../../domain/alert/alert.js';
+
+/** The channel the relay writes to, as the Slack Web API exposes it. Every method rejects when Slack refuses or cannot be reached. */
+export interface SlackPort {
+    /** Posts a message to the channel, or into a thread when `threadTs` is set, and resolves to its `ts`. */
+    post: (message: SlackMessage, threadTs?: string) => Promise<string>;
+
+    /** One page of the channel's messages posted at or after `oldest` (unix seconds), newest first. */
+    readHistory: (query: HistoryQuery) => Promise<HistoryPage>;
+
+    /** Replaces the text, the attachment and the mark of the message at `ts`. */
+    update: (ts: string, message: SlackMessage) => Promise<void>;
+}
+
+/** The mark a message carries so a later notification can find it again: which incident, in which state. */
+export interface IncidentMark extends Incident {
+    status: AlertStatus;
+}
+
+export interface SlackMessage {
+    /** The attachment holding the blocks, so the colour bar shows. */
+    attachment?: SlackAttachment;
+    mark?: IncidentMark;
+    /** What a notification and a client without blocks show. */
+    text: string;
+}
+
+export interface SlackAttachment {
+    blocks: SlackBlock[];
+    color: string;
+}
+
+export type SlackBlock =
+    | { elements: MrkdwnText[]; type: 'context' }
+    | { elements: SlackButton[]; type: 'actions' }
+    | { fields: MrkdwnText[]; type: 'section' }
+    | { text: MrkdwnText; type: 'section' };
+
+export interface MrkdwnText {
+    text: string;
+    type: 'mrkdwn';
+}
+
+export interface SlackButton {
+    text: { text: string; type: 'plain_text' };
+    type: 'button';
+    url: string;
+}
+
+export interface HistoryQuery {
+    /** The `nextCursor` of the page before, undefined for the first page. */
+    cursor: string | undefined;
+    oldest: number;
+}
+
+export interface HistoryPage {
+    messages: PostedMessage[];
+    /** The cursor of the next page, absent on the last one. */
+    nextCursor?: string;
+}
+
+export interface PostedMessage {
+    mark?: IncidentMark;
+    ts: string;
+}

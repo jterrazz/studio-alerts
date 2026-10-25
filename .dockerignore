@@ -1,0 +1,8 @@
+node_modules
+dist
+.artifacts
+.git
+.github
+.infrastructure
+*.md
+.env*

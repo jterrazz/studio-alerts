@@ -1,0 +1,10 @@
+name: Validate
+
+on:
+    pull_request:
+        branches: [main]
+    workflow_call:
+
+jobs:
+    validate:
+        uses: jterrazz/jterrazz-actions/.github/workflows/validate.yaml@main

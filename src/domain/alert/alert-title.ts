@@ -1,0 +1,23 @@
+import type { Alert } from './alert.js';
+
+/** The title an alert is read by: `<app> · <problem>`, or the problem alone when the rule sits in no folder. */
+export function titleOf({ labels }: Alert): string {
+    const app = labels.grafana_folder ?? '';
+    const alertname = labels.alertname ?? '';
+    if (app === '') {
+        return capitalised(alertname);
+    }
+    // invariant: a rule named after its folder (`signews-api event-loop lag high`) loses the copy, since the
+    // title already starts with the app; a name that is only the folder keeps it, never an empty problem.
+    const problem = alertname.replace(new RegExp(`^${escapeRegExp(app)}\\s*`, 'iu'), '');
+
+    return `${app} · ${capitalised(problem === '' ? alertname : problem)}`;
+}
+
+function capitalised(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function escapeRegExp(text: string): string {
+    return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+}

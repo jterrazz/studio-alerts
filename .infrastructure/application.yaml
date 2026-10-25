@@ -1,0 +1,24 @@
+apiVersion: jterrazz.com/v1
+kind: Application
+metadata:
+    name: jterrazz-alerts
+spec:
+    port: 8080
+    resources:
+        cpu: 10m
+        memory: 48Mi
+        memoryLimit: 128Mi
+    health:
+        path: /health
+    secrets:
+        path: /jterrazz-alerts
+        env:
+            - SLACK_BOT_TOKEN
+            - SLACK_CHANNEL_ID
+    platformServices: [otel-collector]
+    network:
+        # invariant: Grafana alone calls it; the NetworkPolicy is its only authentication.
+        exposeTo: [namespace:platform-telemetry]
+environments:
+    prod:
+        tag: main
