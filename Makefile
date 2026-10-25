@@ -1,19 +1,23 @@
 .PHONY: install build lint fix test mutation check
 
-install:
+# invariant: every gesture installs first, since CI runs `make build` on a fresh checkout.
+node_modules/.install: package-lock.json
 	npm ci
+	@touch node_modules/.install
 
-build lint:
+install: node_modules/.install
+
+build lint: node_modules/.install
 	npm run $@
 
-test:
+test: node_modules/.install
 	npx typescript test
 
-fix:
+fix: node_modules/.install
 	npx typescript fix
 
-mutation:
+mutation: node_modules/.install
 	npx typescript mutation $(MUTATION_ARGS)
 
-check:
+check: node_modules/.install
 	TYPESCRIPT_GATE=$$$$:$(CURDIR) $(MAKE) lint test mutation
