@@ -1,7 +1,11 @@
-apiVersion: jterrazz.com/v1
+apiVersion: studio.jterrazz.com/v1
 kind: Application
 metadata:
     name: studio-alerts
+# invariant: one relay for every environment's alerts: one release in namespace studio-alerts,
+# deployed on a push to main (studio-infrastructure ADR-029).
+scope: shared
+branch: main
 spec:
     port: 8080
     resources:
@@ -11,17 +15,13 @@ spec:
     health:
         path: /health
     secrets:
-        path: /studio-alerts
         # hazard: each key is a secretKeyRef with no `optional`: one missing from Infisical leaves the pod in
         # CreateContainerConfigError, so a key is created there before it is listed here.
         env:
             - SLACK_BOT_TOKEN
             - SLACK_CHANNEL_CRITICAL
             - SLACK_CHANNEL_WARNING
-    platformServices: [otel-collector]
+    uses: [telemetry]
     network:
         # invariant: Grafana alone calls it; the NetworkPolicy is its only authentication.
         exposeTo: [namespace:platform-telemetry]
-environments:
-    prod:
-        tag: main
