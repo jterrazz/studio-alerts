@@ -1,7 +1,7 @@
 apiVersion: jterrazz.com/v1
 kind: Application
 metadata:
-    name: jterrazz-alerts
+    name: studio-alerts
 spec:
     port: 8080
     resources:

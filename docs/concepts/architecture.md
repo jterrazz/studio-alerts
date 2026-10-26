@@ -6,7 +6,7 @@ The relay is a small hexagonal application: a pure domain that reads an alert, a
 
 Grafana 13's Slack contact point posts and never edits. A resolved alert arrives as a second message under the first, so a channel reads as a pile of red and green with no way to tell which incident is still open, and its default text writes bold as Markdown's `**`, which Slack's mrkdwn does not render. Making Grafana edit or thread was asked for and closed as not planned ([grafana/grafana#93047](https://github.com/grafana/grafana/issues/93047)); only Grafana IRM threads, a product of its own.
 
-The relay takes Grafana's webhook contact point instead and speaks to Slack with a bot token, which can do what a webhook cannot: read the channel, edit a message, reply in a thread. The decision is the infrastructure repository's [ADR-028](https://github.com/jterrazz/jterrazz-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md).
+The relay takes Grafana's webhook contact point instead and speaks to Slack with a bot token, which can do what a webhook cannot: read the channel, edit a message, reply in a thread. The decision is the infrastructure repository's [ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md).
 
 ## The incident
 

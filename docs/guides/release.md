@@ -4,19 +4,19 @@ How a change reaches the cluster. There is no version to cut: the relay ships as
 
 ## What a merge runs
 
-1. **The gate.** `.github/workflows/validate.yaml` runs the shared `jterrazz-actions` validate workflow on every pull request into `main`: the same `make check` the [Develop](develop.md) loop ends on.
-2. **The image.** `.github/workflows/build-and-deploy.yaml` runs `jterrazz-actions`' `release-docker` workflow on every push to `main` (and on a `v*` tag): it builds `jterrazz-alerts` from the `Dockerfile` (`npm ci`, `npm run build`, then the production dependencies alone, on `node:24-alpine`, as a non-root user) and pushes it to the platform registry.
-3. **The rollout.** The same workflow deploys `.infrastructure/application.yaml` through the platform's `app` chart, as the repository's GitHub OIDC identity: namespace `jterrazz-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from Infisical `/jterrazz-alerts`, the `otel-collector` wiring, and a NetworkPolicy that admits `platform-telemetry`, Grafana's namespace.
+1. **The gate.** `.github/workflows/validate.yaml` runs the shared `studio-actions` validate workflow on every pull request into `main`: the same `make check` the [Develop](develop.md) loop ends on.
+2. **The image.** `.github/workflows/build-and-deploy.yaml` runs `studio-actions`' `release-docker` workflow on every push to `main` (and on a `v*` tag): it builds `studio-alerts` from the `Dockerfile` (`npm ci`, `npm run build`, then the production dependencies alone, on `node:24-alpine`, as a non-root user) and pushes it to the platform registry.
+3. **The rollout.** The same workflow deploys `.infrastructure/application.yaml` through the platform's `app` chart, as the repository's GitHub OIDC identity: namespace `studio-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from Infisical `/jterrazz-alerts`, the `otel-collector` wiring, and a NetworkPolicy that admits `platform-telemetry`, Grafana's namespace.
 
 ## The URL Grafana calls
 
 The relay has no ingress. The chart's Service is `ClusterIP` on port 80, targeting the pod's 8080, so Grafana's webhook contact point calls:
 
 ```text
-http://jterrazz-alerts.jterrazz-alerts-prod.svc.cluster.local/grafana
+http://studio-alerts.studio-alerts-prod.svc.cluster.local/grafana
 ```
 
-The NetworkPolicy is written on pod ports: the relay admits `platform-telemetry` on 8080, and Grafana's own egress rule, in the infrastructure repository, opens `jterrazz-alerts-prod` on 8080 too, never 80. The contact point, the notification policy and the fallback route for alerts about the relay are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/jterrazz-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
+The NetworkPolicy is written on pod ports: the relay admits `platform-telemetry` on 8080, and Grafana's own egress rule, in the infrastructure repository, opens `studio-alerts-prod` on 8080 too, never 80. The contact point, the notification policy and the fallback route for alerts about the relay are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
 
 ## What the process does at startup
 

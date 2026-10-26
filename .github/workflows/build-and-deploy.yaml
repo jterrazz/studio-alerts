@@ -17,7 +17,7 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/jterrazz-actions/.github/workflows/release-docker.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/release-docker.yaml@main
         with:
-            image-name: jterrazz-alerts
+            image-name: studio-alerts
             node-version: '24'

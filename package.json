@@ -1,5 +1,5 @@
 {
-    "name": "jterrazz-alerts",
+    "name": "studio-alerts",
     "version": "1.0.0",
     "private": true,
     "author": "Jean-Baptiste Terrazzoni <contact@jterrazz.com>",
@@ -18,8 +18,8 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@jterrazz/test": "^18.3.0",
-        "@jterrazz/typescript": "^11.3.0",
+        "@jterrazz/test": "^19.0.0",
+        "@jterrazz/typescript": "^12.0.0",
         "@types/node": "^25.9.9",
         "vitest": "^5.0.5"
     },
