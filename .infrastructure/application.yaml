@@ -1,7 +1,7 @@
 apiVersion: jterrazz.com/v1
 kind: Application
 metadata:
-    name: studio-alerts
+    name: studio-alert-relay
 spec:
     port: 8080
     resources:
@@ -11,7 +11,7 @@ spec:
     health:
         path: /health
     secrets:
-        path: /studio-alerts
+        path: /studio-alert-relay
         # hazard: each key is a secretKeyRef with no `optional`: one missing from Infisical leaves the pod in
         # CreateContainerConfigError, so a key is created there before it is listed here.
         env:

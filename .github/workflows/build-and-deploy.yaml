@@ -19,5 +19,5 @@ jobs:
             id-token: write
         uses: jterrazz/studio-actions/.github/workflows/release-docker.yaml@main
         with:
-            image-name: studio-alerts
+            image-name: studio-alert-relay
             node-version: '24'

@@ -1,4 +1,4 @@
-# Agent brief: studio-alerts
+# Agent brief: studio-alert-relay
 
 A stateless relay between Grafana alerting and Slack: Grafana's webhook in, the Slack Web API out, one message per incident that turns green when it resolves. This file **routes**; it does not restate what the manual already says.
 
