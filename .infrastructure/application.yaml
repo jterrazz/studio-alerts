@@ -11,7 +11,7 @@ spec:
     health:
         path: /health
     secrets:
-        path: /jterrazz-alerts
+        path: /studio-alerts
         # hazard: each key is a secretKeyRef with no `optional`: one missing from Infisical leaves the pod in
         # CreateContainerConfigError, so a key is created there before it is listed here.
         env:
