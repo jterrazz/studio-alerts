@@ -3,7 +3,6 @@ name: Build and Deploy
 on:
     push:
         branches: [main]
-        tags: ['v*']
     # value: the weekly rebuild, so the base image's patches ship though no commit lands; it
     # deploys like a push to main. The minute is staggered across the estate's apps.
     schedule:

@@ -5,7 +5,7 @@ metadata:
 # invariant: one relay for every environment's alerts: one release in namespace studio-alerts,
 # deployed on a push to main (studio-infrastructure ADR-029).
 scope: shared
-branch: main
+deploy: push
 spec:
     port: 8080
     resources:
