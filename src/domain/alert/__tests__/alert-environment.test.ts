@@ -27,10 +27,11 @@ describe('environmentOf', () => {
         ]);
     });
 
-    test('any other namespace, or none, names no environment', () => {
-        // Given - namespaces with no environment suffix, and no namespace
+    test('a platform or shared-app namespace, any other, or none, names no environment', () => {
+        // Given - a platform namespace, a shared app's (one release for every environment), others with no suffix, and none
         const namespaces = [
             { namespace: 'platform-telemetry' },
+            { namespace: 'studio-intelligence' },
             { namespace: 'prod-tools' },
             { namespace: 'preprod' },
             {},
@@ -38,6 +39,7 @@ describe('environmentOf', () => {
 
         // Then - no environment for any of them
         expect(namespaces.map(environmentOfLabels)).toStrictEqual([
+            undefined,
             undefined,
             undefined,
             undefined,
