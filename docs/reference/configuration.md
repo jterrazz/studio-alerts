@@ -13,7 +13,7 @@ The relay reads its environment once, at start, in `src/infrastructure/inbound/c
 | `PORT`                   | no        | `8080`  | The HTTP port; the platform's app chart injects it from `spec.port` |
 | `LOG_LEVEL`              | no        | `info`  | `debug`, `info`, `warn`, `error` or `silent`                        |
 
-`OTEL_EXPORTER_OTLP_ENDPOINT`, injected by the app chart's `otel-collector` platform service, turns on the OTLP export of logs and traces that `@jterrazz/telemetry/register` loads; without it the relay logs to stdout only.
+`OTEL_EXPORTER_OTLP_ENDPOINT`, injected by the app chart because the manifest `uses: [telemetry]`, turns on the OTLP export of logs and traces that `@jterrazz/telemetry/register` loads; without it the relay logs to stdout only.
 
 ## One channel per severity
 
