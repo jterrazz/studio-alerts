@@ -1,4 +1,5 @@
-name: Build and Deploy
+name: Deploy
+run-name: Deploy ${{ github.ref_name }} · ${{ github.event_name == 'schedule' && 'daily rebuild' || github.event_name == 'workflow_dispatch' && format('manual run by {0}', github.triggering_actor) || format('push by {0}', github.triggering_actor) }}
 
 on:
     push:
@@ -9,18 +10,14 @@ on:
         - cron: '10 4 * * *'
     workflow_dispatch:
 
-concurrency:
-    group: deploy-${{ github.ref }}
-    cancel-in-progress: false
-
 jobs:
-    build-and-deploy:
+    deploy:
+        name: Deploy
         # invariant: id-token is how the shared workflow deploys (GitHub OIDC to the cluster,
         # no stored kubeconfig); a called workflow can only narrow what this grants.
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/release-docker.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@main
         with:
             image-name: studio-alerts
-            node-version: '24'

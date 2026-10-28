@@ -1,0 +1,11 @@
+name: Check
+
+# invariant: pull requests only: a push to main is the release, and Deploy checks it, beside the build.
+on:
+    pull_request:
+        branches: [main]
+
+jobs:
+    check:
+        name: Check
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@main
