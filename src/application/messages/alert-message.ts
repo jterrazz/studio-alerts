@@ -140,3 +140,5 @@ function section(text: string): SlackBlock {
 function mrkdwn(text: string): MrkdwnText {
     return { text, type: 'mrkdwn' };
 }
+
+export const pipelineCheckRedTest: number = "not a number";
