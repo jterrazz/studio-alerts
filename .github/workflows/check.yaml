@@ -1,6 +1,5 @@
 name: Check
 
-# Throwaway: runs studio-actions' check at its verify/hardening branch, before main has it.
 on:
     pull_request:
         branches: [main]
