@@ -1,6 +1,6 @@
 name: Check
 
-# invariant: pull requests only: a push to main is the release, and Deploy checks it, beside the build.
+# Throwaway: runs studio-actions' check at its verify/hardening branch, before main has it.
 on:
     pull_request:
         branches: [main]
@@ -8,4 +8,9 @@ on:
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@main
+        runs-on: ubuntu-26.04-arm
+        steps:
+            - uses: actions/checkout@v4
+            - uses: jterrazz/studio-actions/actions/check@verify/hardening
+              with:
+                  mutation: false
