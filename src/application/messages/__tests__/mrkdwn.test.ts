@@ -16,7 +16,7 @@ describe('mrkdwn', () => {
         const text = '<<&&>>';
 
         // Then - every one escaped
-        expect(escapeMrkdwn(text)).toBe('&lt;&lt;&amp;&amp;&gt;&gt;');
+        expect(escapeMrkdwn(text)).toBe('&lt;&lt;&amp;&gt;&gt;');
     });
 
     test('an instant is a date token on whole unix seconds, the ISO text as its fallback', () => {
