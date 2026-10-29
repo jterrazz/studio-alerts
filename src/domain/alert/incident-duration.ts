@@ -4,7 +4,7 @@ const DAY_HOURS = 24;
 
 /** How long an incident lasted, read at a glance: `< 1 min`, `N min`, `H h M min`, `D d H h`. */
 export function durationBetween(start: Date, end: Date): string {
-    const minutes = Math.floor((end.getTime() - start.getTime()) / MINUTE_MS);
+    const minutes: string = Math.floor((end.getTime() - start.getTime()) / MINUTE_MS);
     if (minutes < 1) {
         return '< 1 min';
     }
