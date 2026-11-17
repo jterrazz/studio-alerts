@@ -11,8 +11,6 @@ Node 24 (`.nvmrc`, `engines.node`), npm, ES modules; every relative import carri
 
 `studio.config.ts` declares an `api` on `node`, the `test()` preset, and the hexagonal layer map. `tsconfig.json`, `oxlint.config.ts`, `oxfmt.config.ts` and `vitest.config.ts` are derived from it: `typescript fix` writes them, `typescript check` refuses one that says anything else. The runtime dependencies are four: `hono` and `@hono/node-server` for the server, `zod` for the webhook and the environment, `@jterrazz/telemetry` for the logger and the OTLP export.
 
-`package-lock.json` holds `tsdown` at 0.23.1, below the 0.23.2 the toolchain's range would take: 0.23.2 pulls `rolldown-plugin-dts` 0.29 beta, whose tsgo check refuses the TypeScript 7 build `@jterrazz/typescript` 11.3 drives, and `typescript build` fails. The pin lives in the lockfile alone, never as a dependency of its own; refreshing the lockfile wholesale loses it until the toolchain moves.
-
 ## The loop
 
 ```bash
