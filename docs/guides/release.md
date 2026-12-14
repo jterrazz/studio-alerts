@@ -6,17 +6,21 @@ How a change reaches the cluster. There is no version to cut: the relay ships as
 
 1. **The gate.** `.github/workflows/check.yaml` runs the shared `studio-actions` check workflow on every pull request into `main`: the same `make check` the [Develop](develop.md) loop ends on.
 2. **The image.** `.github/workflows/deploy.yaml` runs `studio-actions`' `deploy-docker` workflow on every push to `main`: it checks the tree while it builds `studio-alerts` from the `Dockerfile` (`npm ci`, `npm run build`, then the production dependencies alone, on `node:24-alpine`, as a non-root user) and pushes it to the platform registry.
-3. **The rollout.** The same workflow deploys `.infrastructure/application.yaml` through the platform's `app` chart, as the repository's GitHub OIDC identity: namespace `studio-alerts` (a shared app: one release for every environment's alerts, `scope: shared`), port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from Infisical `/studio-alerts` (env `prod`), the `telemetry` capability it `uses`, and a NetworkPolicy that admits `platform-telemetry`, Grafana's namespace. The manifest's root `deploy: push` is what deploys it; a `v*` tag runs nothing.
+3. **The rollout.** The same workflow deploys `.infrastructure/manifest.yaml` through the platform's manifest chart, as the repository's GitHub OIDC identity: namespace `studio-alerts` (a shared app: one release for every environment's alerts, `scope: shared`), port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from Infisical `/applications/studio-alerts` (env `prod`), the `telemetry` capability and the internet it `consumes`, and a NetworkPolicy that admits Grafana's pods alone (`exposes … to: [grafana]`). The manifest's root `deploy: push` is what deploys it; a `v*` tag runs nothing. The workflow renders the manifest with the chart before it builds anything, and the pull request's check does too, so a manifest the chart refuses never reaches the cluster.
 
 ## The URL Grafana calls
 
-The relay has no ingress. The chart's Service is `ClusterIP` on port 80, targeting the pod's 8080, so Grafana's webhook contact point calls:
+The relay has no ingress. The chart's Service is `ClusterIP` on the pod's own port, 8080, so Grafana's webhook contact point calls:
 
 ```text
-http://studio-alerts.studio-alerts.svc.cluster.local/grafana
+http://studio-alerts.studio-alerts.svc.cluster.local:8080/grafana
 ```
 
-The NetworkPolicy is written on pod ports: the relay admits `platform-telemetry` on 8080, and Grafana's own egress rule, in the infrastructure repository, opens `studio-alerts` on 8080 too, never 80. The contact point, the notification policy and the fallback route for alerts about the relay are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
+One number everywhere: the Service, the NetworkPolicy that admits Grafana and Grafana's own egress rule, in the infrastructure repository, all say 8080. The contact point, the notification policy and the fallback route for alerts about the relay are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
+
+## What the platform watches
+
+The manifest's `health.checks` are what the platform's prober asserts, beside the kubelet's probes: `relay-answers` (`GET /health` through the Service) and `slack-delivery`, which fails when an alert did not reach Slack in the last 15 minutes. The second reads `studio_alerts_deliveries_total{outcome="failed"}`, the counter the relay increments once per alert of a notification, `ok` or `failed`, exported over OTLP like its logs and traces. An alert about the relay cannot leave through the relay: Grafana's fallback route covers it.
 
 ## What the process does at startup
 
