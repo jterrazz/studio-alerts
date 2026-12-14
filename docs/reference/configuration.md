@@ -33,7 +33,7 @@ A bot can only edit the messages it posted, and only reads a channel it is a mem
 
 ## Secrets
 
-In the cluster, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` come from Infisical, project `studio-infrastructure`, environment `prod`, path `/applications/studio-alerts`, which the chart derives from the app's name: `runtime.studio-alerts.secrets` in `.infrastructure/manifest.yaml` renders the `InfisicalSecret` that syncs exactly those keys into the pod. Each listed key is mounted as a `secretKeyRef` with no `optional`, so a key listed before it exists in Infisical keeps the pod from starting (`CreateContainerConfigError`): create the key, then list it. The plain Slack webhook the fallback route uses is not the relay's: it stays in the infrastructure repository's `/studio-infrastructure/grafana`.
+In the cluster, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` come from Infisical, project `studio-infrastructure`, environment `prod`, path `/studio-alerts` today; the platform's chart derives the folder from the app's name, so the manifest never writes it: `runtime.studio-alerts.secrets` in `.infrastructure/manifest.yaml` renders the `InfisicalSecret` that syncs exactly those keys into the pod. Each listed key is mounted as a `secretKeyRef` with no `optional`, so a key listed before it exists in Infisical keeps the pod from starting (`CreateContainerConfigError`): create the key, then list it. The plain Slack webhook the fallback route uses is not the relay's: it stays in the infrastructure repository's `/studio-infrastructure/grafana`.
 
 ## Related
 
