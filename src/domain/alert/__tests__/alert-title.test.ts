@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { titleOf } from '../alert-title.js';
+import { titleOf, unitOf } from '../alert-title.js';
 import { firingAlert } from './alert.fixtures.js';
 
 const titled = (labels: Record<string, string>): string => titleOf(firingAlert({ labels }));
 
-describe('titleOf', () => {
+describe('alert-title', () => {
     test('a rule named after its folder loses the copy, and its problem is capitalised', () => {
         // Given - a rule of signews-api named after its folder
         const labels = {
@@ -73,11 +73,47 @@ describe('titleOf', () => {
         ]);
     });
 
+    test("a rule in a nested folder is titled by the unit, the path's last segment", () => {
+        // Given - the folders the chart derives for an application and a service
+        const application = {
+            alertname: 'signews-api event-loop lag high',
+            grafana_folder: 'Applications/signews-api',
+        };
+        const service = {
+            alertname: 'Node disk under 10% free',
+            grafana_folder: 'Services/telemetry/platform',
+        };
+
+        // Then - the unit, never the path, then the problem
+        expect([titled(application), titled(service)]).toStrictEqual([
+            'signews-api · Event-loop lag high',
+            'platform · Node disk under 10% free',
+        ]);
+    });
+
     test('a rule with no name and no folder has an empty title', () => {
         // Given - no label at all
         const labels = {};
 
         // Then - nothing to title it with
         expect(titled(labels)).toBe('');
+    });
+
+    test('unitOf: a path names its last segment, a flat folder itself, an empty one nothing', () => {
+        // Given - a nested path, a flat folder, a trailing slash and nothing
+        const folders = [
+            'Services/ai/cli-proxy-api',
+            'signews-api',
+            'Applications/studio-prober/',
+            '',
+        ];
+
+        // Then - the unit of each
+        expect(folders.map(unitOf)).toStrictEqual([
+            'cli-proxy-api',
+            'signews-api',
+            'studio-prober',
+            '',
+        ]);
     });
 });

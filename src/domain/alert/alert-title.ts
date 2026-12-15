@@ -1,8 +1,8 @@
 import type { Alert } from './alert.js';
 
-/** The title an alert is read by: `<app> · <problem>`, or the problem alone when the rule sits in no folder. */
+/** The title an alert is read by: `<unit> · <problem>`, or the problem alone when the rule sits in no folder. */
 export function titleOf({ labels }: Alert): string {
-    const app = labels.grafana_folder ?? '';
+    const app = unitOf(labels.grafana_folder ?? '');
     const alertname = labels.alertname ?? '';
     if (app === '') {
         return capitalised(alertname);
@@ -12,6 +12,11 @@ export function titleOf({ labels }: Alert): string {
     const problem = alertname.replace(new RegExp(`^${escapeRegExp(app)}\\s*`, 'iu'), '');
 
     return `${app} · ${capitalised(problem === '' ? alertname : problem)}`;
+}
+
+/** The unit a folder names: the last segment of `Services/<capability>/<service>` or `Applications/<app>` (infrastructure ADR-041). */
+export function unitOf(folder: string): string {
+    return folder.split('/').findLast((segment) => segment !== '') ?? '';
 }
 
 function capitalised(text: string): string {
