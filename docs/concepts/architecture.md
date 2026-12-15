@@ -60,7 +60,14 @@ The resolved form keeps the title, says how long the incident lasted between two
 
 ## When Slack fails
 
-Every Slack call that fails (`ok: false`, an HTTP error, a timeout after ten seconds, a second `429` in a row) fails the alert it was made for, logged with its fingerprint; the other alerts of the notification are still relayed. If any failed, the relay answers Grafana `502`, and Grafana retries the whole notification: the lookup makes that retry idempotent, since an alert already posted is found and edited rather than posted twice. A `429` is waited out once, for the seconds `Retry-After` names. The health route never asks Slack: a restart would not bring Slack back, and would drop the notifications Grafana is retrying.
+Every Slack call that fails (`ok: false`, an HTTP error, no answer, a second `429` in a row) fails the alert it was made for, logged with its fingerprint; the other alerts of the notification are still relayed. If any failed, the relay answers Grafana `502`. Grafana does not retry it: it logs `notify retry canceled due to unrecoverable error after 1 attempts` and sends a firing alert again only at its repeat interval, and a resolution never. When it does, the lookup makes the resend idempotent, since an alert already posted is found and edited rather than posted twice.
+
+So the relay retries what it safely can, once:
+
+- **A `429`** is waited out once, for the seconds `Retry-After` names.
+- **A call that got no answer** (a timeout after ten seconds, a dropped lookup, a refused connection) is sent once more half a second later, when Slack cannot have received it (the name did not resolve, the connection never opened) or when sending it twice is harmless (`conversations.history`, `chat.update`). A `chat.postMessage` that may have reached Slack is not resent, since it would post the incident twice. Two attempts of a call that never connects stay inside Grafana's 30-second webhook timeout. The error names the code: `Slack chat.postMessage failed: no answer (EAI_AGAIN)`.
+
+The health route never asks Slack: a restart would not bring Slack back, and would drop the notifications in flight.
 
 An alert about the relay itself cannot go through it. The infrastructure repository's Grafana notification policy routes anything labelled with the relay's namespace to the plain Slack incoming webhook, kept for that route alone, so a relay that is down is announced by the fallback, not by itself.
 

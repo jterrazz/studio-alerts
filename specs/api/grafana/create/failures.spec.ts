@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { api, testSlack } from '../../api.specification.js';
 
 describe('failures', () => {
-    test('a Slack refusal answers 502, so Grafana retries the notification', async () => {
+    test('a Slack refusal answers 502, so Grafana records the notification failed', async () => {
         // Given - Slack refuses every post
         testSlack.reset();
         testSlack.refuses = 'post';

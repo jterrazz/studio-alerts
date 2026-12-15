@@ -24,6 +24,25 @@ const DEFAULT_RETRY_AFTER_SECONDS = 1;
 // value: well under Grafana's 30 s webhook timeout, so a hung call fails the alert rather than the notification.
 const REQUEST_TIMEOUT_MS = 10_000;
 
+// value: one more attempt, half a second later: a lookup the resolver dropped answers by then, and two
+// attempts of a call that never connects (musl gives up a lookup after 5 s) stay inside Grafana's 30 s.
+const RETRY_DELAY_MS = 500;
+
+// outside: undici rejects fetch with TypeError('fetch failed'), its cause naming the system or undici
+// code; these are failures to resolve or to connect, so Slack never received the request.
+const UNSENT_CODES = new Set([
+    'EAI_AGAIN',
+    'ECONNREFUSED',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+    'ENOTFOUND',
+    'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+// invariant: sent twice, these leave Slack as sent once: a read, and an edit that replaces the whole
+// message. chat.postMessage is not among them: a post lost after Slack took it would be posted twice.
+const IDEMPOTENT_METHODS = new Set(['chat.update', 'conversations.history']);
+
 const answerSchema = z.object({ error: z.string().optional(), ok: z.boolean() });
 
 const postedSchema = z.object({ ts: z.string() });
@@ -112,6 +131,8 @@ export class SlackWebApi implements SlackPort {
 
     // outside: Slack answers a refusal with HTTP 200 and `ok: false`, and a rate limit with 429 and the
     // seconds to wait in Retry-After; one wait is honoured, a second 429 fails the call.
+    // invariant: a request that got no answer is sent once more when Slack cannot have received it, or
+    // when sending it twice is harmless; Grafana does not resend a notification the relay answered 502.
     private async call(
         path: string,
         { body, method }: { body?: string; method: 'GET' | 'POST' },
@@ -128,11 +149,26 @@ export class SlackWebApi implements SlackPort {
                 method,
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             });
-        let response = await request();
+        const send = async (): Promise<Response> => {
+            try {
+                return await request();
+            } catch (error) {
+                if (!UNSENT_CODES.has(codeOf(error)) && !IDEMPOTENT_METHODS.has(name)) {
+                    throw unanswered(name, error);
+                }
+            }
+            await this.transport.wait(RETRY_DELAY_MS);
+            try {
+                return await request();
+            } catch (error) {
+                throw unanswered(name, error);
+            }
+        };
+        let response = await send();
         if (response.status === 429) {
             const retryAfter = response.headers.get('retry-after');
             await this.transport.wait(Number(retryAfter ?? DEFAULT_RETRY_AFTER_SECONDS) * 1000);
-            response = await request();
+            response = await send();
         }
         if (!response.ok) {
             throw new SlackError(name, `HTTP ${response.status}`);
@@ -145,6 +181,19 @@ export class SlackWebApi implements SlackPort {
 
         return answer;
     }
+}
+
+// outside: undici's TypeError carries the code on its cause; a timeout is a DOMException by name.
+function codeOf(error: unknown): string {
+    const { cause, name } = error instanceof Error ? error : new Error(String(error));
+    const code: unknown =
+        typeof cause === 'object' && cause !== null ? Reflect.get(cause, 'code') : undefined;
+
+    return typeof code === 'string' ? code : name;
+}
+
+function unanswered(method: string, error: unknown): SlackError {
+    return new SlackError(method, `no answer (${codeOf(error)})`, { cause: error });
 }
 
 function wireOf(

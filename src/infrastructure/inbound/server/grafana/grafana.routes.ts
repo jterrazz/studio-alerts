@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { RelayAlertsUseCase } from '../../../../application/use-cases/relay-alerts.use-case.js';
 import { alertsOf } from './grafana-notification.js';
 
-/** The webhook Grafana's contact point calls: 200 once every alert reached Slack, 502 when one did not, so Grafana retries. */
+/** The webhook Grafana's contact point calls: 200 once every alert reached Slack, 502 when one did not, which Grafana logs and does not retry. */
 export const createGrafanaRouter = (relayAlerts: RelayAlertsUseCase) => {
     const app = new Hono();
 

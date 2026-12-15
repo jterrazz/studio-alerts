@@ -19,7 +19,7 @@ A module test has one `describe`, titled with its subject, and every test narrat
 
 The api runner, `specs/api/api.specification.ts`, composes the app with a literal configuration and hands `testSlack` in place of the Slack port through `compose(configuration, { slack })`. The runner is evaluated again before each spec file, so the fake is fresh per file, and each test resets it in its own Given. A spec's request is Grafana's own payload, unknown fields included: `specs/api/grafana/create/__requests__/firing.json`, which two spec files send, and the resolved notification written in the one test that sends it.
 
-`SlackWebApi` itself is proven by its module test against a scripted `fetch`: the JSON body of each write, the query string of a history read, the metadata both ways, `ok: false`, an HTTP error, and the one `Retry-After` wait.
+`SlackWebApi` itself is proven by its module test against a scripted `fetch`: the JSON body of each write, the query string of a history read, the metadata both ways, `ok: false`, an HTTP error, the one `Retry-After` wait, and the one resend of a call that got no answer, never of a post Slack may have taken.
 
 ## What mutation measures
 

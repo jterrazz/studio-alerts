@@ -7,7 +7,7 @@ import type { Transport } from '../slack-web-api.js';
 
 type Sent = { body: unknown; headers: unknown; method: unknown; signal: boolean; url: unknown };
 
-function slackAnswering(...replies: Response[]) {
+function slackAnswering(...replies: (Error | Response)[]) {
     const sent: Sent[] = [];
     const waited: number[] = [];
     const transport: Transport = {
@@ -22,6 +22,9 @@ function slackAnswering(...replies: Response[]) {
             const reply = replies.shift();
             if (reply === undefined) {
                 throw new Error('no reply left');
+            }
+            if (reply instanceof Error) {
+                throw reply;
             }
             return await Promise.resolve(reply);
         },
@@ -42,6 +45,13 @@ const limited = (retryAfter?: string): Response =>
         headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter },
         status: 429,
     });
+
+// outside: what undici's fetch rejects with when no answer came: the system or undici code on its cause.
+const unanswered = (code: string): Error =>
+    new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
+
+const timedOut = (): Error =>
+    new DOMException('The operation was aborted due to timeout', 'TimeoutError');
 
 const WRITE_HEADERS = {
     authorization: 'Bearer xoxb-test',
@@ -242,5 +252,83 @@ describe('SlackWebApi', () => {
             new SlackError('chat.postMessage', 'HTTP 429'),
         );
         expect(waited).toStrictEqual([1000]);
+    });
+
+    test('a post whose name did not resolve is sent once more, half a second later', async () => {
+        // Given - a resolver that drops the first lookup, then a Slack that accepts the post
+        const { sent, slack, waited } = slackAnswering(unanswered('EAI_AGAIN'), ok({ ts: '1.0' }));
+
+        const ts = await slack.post('C0ALERTS', { text: 'hi' });
+
+        // Then - half a second waited, the post sent twice and answered
+        expect([ts, waited, sent.length]).toStrictEqual(['1.0', [500], 2]);
+    });
+
+    test('a call that cannot connect twice fails, naming the code', async () => {
+        // Given - a connection refused, twice
+        const { sent, slack } = slackAnswering(
+            unanswered('ECONNREFUSED'),
+            unanswered('ECONNREFUSED'),
+            ok({ ts: '1.0' }),
+        );
+
+        // Then - two attempts, then the call rejects with the code
+        await expect(slack.post('C0ALERTS', { text: 'hi' })).rejects.toThrow(
+            new SlackError('chat.postMessage', 'no answer (ECONNREFUSED)'),
+        );
+        expect(sent).toHaveLength(2);
+    });
+
+    test('a call with no answer rejects with a SlackError naming the method and the code, the error undici threw as its cause', async () => {
+        // Given - a lookup dropped twice
+        const lookup = unanswered('EAI_AGAIN');
+        const { slack } = slackAnswering(lookup, lookup);
+
+        const failure: unknown = await slack
+            .post('C0ALERTS', { text: 'hi' })
+            .catch((error: unknown) => error);
+
+        // Then - the message an operator reads in the log, and undici's error kept beneath it
+        expect(
+            failure instanceof Error ? [failure.name, failure.message, failure.cause] : failure,
+        ).toStrictEqual([
+            'SlackError',
+            'Slack chat.postMessage failed: no answer (EAI_AGAIN)',
+            lookup,
+        ]);
+    });
+
+    test('a post that may have reached Slack is never sent twice', async () => {
+        // Given - a post that timed out, then one whose connection was reset after it was sent
+        const { sent, slack } = slackAnswering(timedOut(), unanswered('ECONNRESET'));
+
+        // Then - each rejects at its first attempt, so no incident is posted twice
+        await expect(slack.post('C0ALERTS', { text: 'hi' })).rejects.toThrow(
+            new SlackError('chat.postMessage', 'no answer (TimeoutError)'),
+        );
+        await expect(slack.post('C0ALERTS', { text: 'hi' })).rejects.toThrow(
+            new SlackError('chat.postMessage', 'no answer (ECONNRESET)'),
+        );
+        expect(sent).toHaveLength(2);
+    });
+
+    test('an edit and a history read that got no answer are sent once more', async () => {
+        // Given - each times out once, then is answered
+        const { sent, slack, waited } = slackAnswering(
+            timedOut(),
+            ok({ ts: '1.0' }),
+            unanswered('ECONNRESET'),
+            ok({ messages: [] }),
+        );
+
+        await slack.update('C0ALERTS', '1.0', { text: 'hi' });
+        const page = await slack.readHistory('C0ALERTS', { cursor: undefined, oldest: 1 });
+
+        // Then - both answered at their second attempt, sending twice is harmless for both
+        expect([page, waited, sent.map(({ method }) => method)]).toStrictEqual([
+            { messages: [] },
+            [500, 500],
+            ['POST', 'POST', 'GET', 'GET'],
+        ]);
     });
 });
