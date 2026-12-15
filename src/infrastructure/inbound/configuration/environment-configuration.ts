@@ -6,7 +6,7 @@ import type {
     SlackChannels,
 } from '../../../application/ports/inbound/configuration.port.js';
 
-// value: the port the platform's app chart injects as PORT and probes; the default keeps a bare `npm start` on it.
+// value: the port the platform's chart injects as PORT and probes; the default keeps a bare `npm start` on it.
 const DEFAULT_PORT = 8080;
 
 const environmentSchema = z.object({

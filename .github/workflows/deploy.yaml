@@ -18,6 +18,7 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@main
+        # hazard: temporary: studio-actions' migration branch, until it is merged there; then `@main`.
+        uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@restructure/manifest
         with:
             image-name: studio-alerts

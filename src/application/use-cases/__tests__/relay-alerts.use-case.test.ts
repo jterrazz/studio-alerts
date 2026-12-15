@@ -1,9 +1,11 @@
 import { NoopLoggerAdapter } from '@jterrazz/telemetry';
+import { mockOf } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { TestSlack } from '../../../../specs/api/__setup__/slack.adapter.js';
 import { firingAlert, resolvedAlert } from '../../../domain/alert/__tests__/alert.fixtures.js';
 import { firingMessage, resolutionReply, resolvedMessage } from '../../messages/alert-message.js';
+import type { RelayMetricsPort } from '../../ports/outbound/metrics.port.js';
 import { RelayAlertsUseCase } from '../relay-alerts.use-case.js';
 
 // value: 08:00 UTC, the fixtures' start, minus the minute of clock drift the lookup reads back.
@@ -40,9 +42,15 @@ function relayOver(...held: Parameters<TestSlack['holds']>[1][]) {
         slack.holds(CRITICAL, message);
     }
     const logger = new RecordingLogger();
+    const metrics = mockOf<RelayMetricsPort>({ deep: false });
     const channels = { critical: CRITICAL, warning: WARNING };
 
-    return { logger, relay: new RelayAlertsUseCase(slack, channels, logger), slack };
+    return {
+        logger,
+        metrics,
+        relay: new RelayAlertsUseCase(slack, channels, logger, metrics),
+        slack,
+    };
 }
 
 function buriedUnder(count: number) {
@@ -248,6 +256,23 @@ describe('RelayAlertsUseCase', () => {
                 },
             ],
             'post',
+        ]);
+    });
+
+    test('every alert is counted once, by whether it reached Slack', async () => {
+        // Given - Slack refusing updates, one alert to update and one to post
+        const { metrics, relay, slack } = relayOver({
+            mark: { ...MARK, status: 'firing' },
+            ts: POSTED_TS,
+        });
+        slack.refuses = 'update';
+
+        await relay.execute([firingAlert(), firingAlert({ fingerprint: 'other' })]);
+
+        // Then - one delivery failed, one delivered, in the order they were relayed
+        expect(metrics.counter.mock.calls).toStrictEqual([
+            ['deliveries', { attributes: { outcome: 'failed' } }],
+            ['deliveries', { attributes: { outcome: 'ok' } }],
         ]);
     });
 

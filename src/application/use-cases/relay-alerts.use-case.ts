@@ -4,6 +4,7 @@ import { incidentOf, severityOf } from '../../domain/alert/alert.js';
 import type { Alert } from '../../domain/alert/alert.js';
 import { firingMessage, resolutionReply, resolvedMessage } from '../messages/alert-message.js';
 import type { SlackChannels } from '../ports/inbound/configuration.port.js';
+import type { RelayMetricsPort } from '../ports/outbound/metrics.port.js';
 import type { PostedMessage, SlackPort } from '../ports/outbound/slack.port.js';
 
 // value: a message is posted after the alert started, but Grafana's startsAt and Slack's ts come from two
@@ -24,23 +25,34 @@ export interface RelayOutcome {
 export class RelayAlertsUseCase {
     private readonly channels: SlackChannels;
     private readonly logger: LoggerPort;
+    private readonly metrics: RelayMetricsPort;
     private readonly slack: SlackPort;
 
-    constructor(slack: SlackPort, channels: SlackChannels, logger: LoggerPort) {
+    constructor(
+        slack: SlackPort,
+        channels: SlackChannels,
+        logger: LoggerPort,
+        metrics: RelayMetricsPort,
+    ) {
         this.slack = slack;
         this.channels = channels;
         this.logger = logger;
+        this.metrics = metrics;
     }
 
     // invariant: each alert is relayed on its own, so one Slack refusal fails that alert alone; the
     // caller answers 502 for the notification and Grafana resends it whole, which the lookup makes idempotent.
+    // invariant: every alert is counted once per attempt, by its outcome: the failed count is what the
+    // platform's delivery check reads, so a resend that succeeds leaves the earlier failure counted.
     async execute(alerts: readonly Alert[]): Promise<RelayOutcome> {
         let relayed = 0;
         for (const alert of alerts) {
             try {
                 await this.relay(alert);
                 relayed += 1;
+                this.metrics.counter('deliveries', { attributes: { outcome: 'ok' } });
             } catch (error) {
+                this.metrics.counter('deliveries', { attributes: { outcome: 'failed' } });
                 this.logger.error('Alert not relayed to Slack', {
                     error,
                     fingerprint: alert.fingerprint,

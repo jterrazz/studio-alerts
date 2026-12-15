@@ -1,16 +1,22 @@
-import { createLogger } from '@jterrazz/telemetry';
+import { createLogger, createMetrics } from '@jterrazz/telemetry';
 import type { LoggerPort } from '@jterrazz/telemetry';
 
 import type { Configuration } from '../application/ports/inbound/configuration.port.js';
 import type { ServerPort } from '../application/ports/inbound/server.port.js';
+import type { RelayMetrics, RelayMetricsPort } from '../application/ports/outbound/metrics.port.js';
 import type { SlackPort } from '../application/ports/outbound/slack.port.js';
 import { RelayAlertsUseCase } from '../application/use-cases/relay-alerts.use-case.js';
 import { configurationFrom } from '../infrastructure/inbound/configuration/environment-configuration.js';
 import { HonoServer } from '../infrastructure/inbound/server/hono.server.js';
 import { SlackWebApi } from '../infrastructure/outbound/slack/slack-web-api.js';
 
+// invariant: the prefix of every metric the relay exports: `studio_alerts.deliveries` is written by
+// the collector as `studio_alerts_deliveries_total`.
+const METRICS_NAMESPACE = 'studio_alerts';
+
 /** The ports a caller may hand in place of the ones the app builds. */
 export type Ports = {
+    metrics: RelayMetricsPort;
     slack: SlackPort;
 };
 
@@ -20,14 +26,23 @@ export type App = AsyncDisposable & {
     server: HonoServer & ServerPort;
 };
 
-/** Builds the app: the logger, the Slack client unless one is handed in, the use case, and the server in front of it. */
+/** Builds the app: the logger, the Slack client and the metrics unless handed in, the use case, and the server in front of it. */
 export function compose(
     configuration: Configuration = configurationFrom(process.env),
     overrides: Partial<Ports> = {},
 ): App {
     const logger = createLogger({ level: configuration.logger.level });
     const slack = overrides.slack ?? new SlackWebApi(configuration.slack.botToken);
-    const relayAlerts = new RelayAlertsUseCase(slack, configuration.slack.channels, logger);
+    // outside: a no-op until `@jterrazz/telemetry/register` starts the SDK, which it does only where
+    // OTEL_EXPORTER_OTLP_ENDPOINT is set.
+    const metrics =
+        overrides.metrics ?? createMetrics<RelayMetrics>({ namespace: METRICS_NAMESPACE });
+    const relayAlerts = new RelayAlertsUseCase(
+        slack,
+        configuration.slack.channels,
+        logger,
+        metrics,
+    );
     const server = new HonoServer(logger, relayAlerts);
 
     return {

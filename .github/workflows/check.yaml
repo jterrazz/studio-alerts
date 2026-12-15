@@ -8,4 +8,5 @@ on:
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@main
+        # hazard: temporary: studio-actions' migration branch, until it is merged there; then `@main`.
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@restructure/manifest
