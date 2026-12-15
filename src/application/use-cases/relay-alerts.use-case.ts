@@ -41,7 +41,8 @@ export class RelayAlertsUseCase {
     }
 
     // invariant: each alert is relayed on its own, so one Slack refusal fails that alert alone; the
-    // caller answers 502 for the notification and Grafana resends it whole, which the lookup makes idempotent.
+    // caller answers 502, which Grafana does not retry: a firing alert comes back at its repeat
+    // interval, where the lookup makes the resend idempotent, and a resolution never does.
     // invariant: every alert is counted once per attempt, by its outcome: the failed count is what the
     // platform's delivery check reads, so a resend that succeeds leaves the earlier failure counted.
     async execute(alerts: readonly Alert[]): Promise<RelayOutcome> {
@@ -85,7 +86,7 @@ export class RelayAlertsUseCase {
             return;
         }
         await this.slack.update(channel, posted.ts, resolvedMessage(alert));
-        // invariant: a resend of a resolution (a Grafana retry, a repeat) finds the message already
+        // invariant: a resolution sent twice finds the message already
         // resolved, and leaves the thread with the one reply it has.
         if (posted.mark?.status === 'firing') {
             await this.slack.post(channel, resolutionReply(alert), posted.ts);
