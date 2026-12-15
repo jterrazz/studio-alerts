@@ -12,16 +12,16 @@
         "test": "vitest --run"
     },
     "dependencies": {
-        "@hono/node-server": "^2.1.5",
-        "@jterrazz/telemetry": "^1.1.4",
-        "hono": "^4.13.14",
+        "@hono/node-server": "^2.1.13",
+        "@jterrazz/telemetry": "^1.1.5",
+        "hono": "^4.13.27",
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@jterrazz/test": "^19.0.1",
-        "@jterrazz/typescript": "^12.3.0",
-        "@types/node": "^25.9.9",
-        "vitest": "^5.0.5"
+        "@jterrazz/test": "^19.2.0",
+        "@jterrazz/typescript": "^12.4.0",
+        "@types/node": "^25.9.13",
+        "vitest": "^5.1.2"
     },
     "overrides": {
         "cross-spawn": "^7.1.1"
