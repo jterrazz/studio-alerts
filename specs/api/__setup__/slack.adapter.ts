@@ -26,6 +26,10 @@ export class TestSlack implements SlackPort {
         this.channels.set(channel, [message, ...this.messagesOf(channel)]);
     }
 
+    forBatch(): SlackPort {
+        return this;
+    }
+
     reset(): void {
         this.calls.length = 0;
         this.channels = new Map();

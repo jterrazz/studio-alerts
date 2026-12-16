@@ -51,7 +51,7 @@ const markSchema = z.object({
     event_payload: z.object({
         fingerprint: z.string(),
         starts_at: z.string(),
-        status: z.enum(['firing', 'resolved']),
+        status: z.enum(['firing', 'resolved', 'reply-pending']),
     }),
     event_type: z.literal(EVENT_TYPE),
 });
@@ -66,13 +66,13 @@ const historySchema = z.object({
 /** What the adapter reaches the network with: `fetch`, and the wait a rate limit asks for. */
 export interface Transport {
     fetch: typeof fetch;
-    wait: (milliseconds: number) => Promise<void>;
+    wait: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
 }
 
 const NODE_TRANSPORT: Transport = {
     fetch: async (input, init) => await fetch(input, init),
-    wait: async (milliseconds) => {
-        await delay(milliseconds);
+    wait: async (milliseconds, signal) => {
+        await delay(milliseconds, undefined, { signal });
     },
 };
 
@@ -81,7 +81,14 @@ export class SlackWebApi implements SlackPort {
     private readonly botToken: string;
     private readonly transport: Transport;
 
-    constructor(botToken: string, transport?: Transport) {
+    private readonly budget: AbortSignal;
+
+    forBatch(signal: AbortSignal): SlackWebApi {
+        return new SlackWebApi(this.botToken, this.transport, signal);
+    }
+
+    constructor(botToken: string, transport?: Transport, budget = new AbortController().signal) {
+        this.budget = budget;
         this.botToken = botToken;
         this.transport = transport ?? NODE_TRANSPORT;
     }
@@ -132,7 +139,7 @@ export class SlackWebApi implements SlackPort {
     // outside: Slack answers a refusal with HTTP 200 and `ok: false`, and a rate limit with 429 and the
     // seconds to wait in Retry-After; one wait is honoured, a second 429 fails the call.
     // invariant: a request that got no answer is sent once more when Slack cannot have received it, or
-    // when sending it twice is harmless; Grafana does not resend a notification the relay answered 502.
+    // when sending it twice is harmless; a later webhook can also repeat the batch.
     private async call(
         path: string,
         { body, method }: { body?: string; method: 'GET' | 'POST' },
@@ -147,7 +154,7 @@ export class SlackWebApi implements SlackPort {
                 ...(body === undefined ? {} : { body }),
                 headers,
                 method,
-                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+                signal: AbortSignal.any([this.budget, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
             });
         const send = async (): Promise<Response> => {
             try {
@@ -157,7 +164,7 @@ export class SlackWebApi implements SlackPort {
                     throw unanswered(name, error);
                 }
             }
-            await this.transport.wait(RETRY_DELAY_MS);
+            await this.transport.wait(RETRY_DELAY_MS, this.budget);
             try {
                 return await request();
             } catch (error) {
@@ -167,7 +174,11 @@ export class SlackWebApi implements SlackPort {
         let response = await send();
         if (response.status === 429) {
             const retryAfter = response.headers.get('retry-after');
-            await this.transport.wait(Number(retryAfter ?? DEFAULT_RETRY_AFTER_SECONDS) * 1000);
+            const seconds = Number(retryAfter ?? DEFAULT_RETRY_AFTER_SECONDS);
+            if (!Number.isSafeInteger(seconds) || seconds < 0 || seconds > 25) {
+                throw new SlackError(name, 'Retry-After outside webhook budget');
+            }
+            await this.transport.wait(seconds * 1000, this.budget);
             response = await send();
         }
         if (!response.ok) {

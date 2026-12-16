@@ -1,12 +1,9 @@
-import { NoopLoggerAdapter } from '@jterrazz/telemetry';
-import { mockOf } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
-import { TestSlack } from '../../../../specs/api/__setup__/slack.adapter.js';
 import { firingAlert, resolvedAlert } from '../../../domain/alert/__tests__/alert.fixtures.js';
 import { firingMessage, resolutionReply, resolvedMessage } from '../../messages/alert-message.js';
-import type { RelayMetricsPort } from '../../ports/outbound/metrics.port.js';
 import { RelayAlertsUseCase } from '../relay-alerts.use-case.js';
+import { relayOver } from './relay-alerts.use-case.fixtures.js';
 
 // value: 08:00 UTC, the fixtures' start, minus the minute of clock drift the lookup reads back.
 const OLDEST = 1_792_915_140;
@@ -24,34 +21,6 @@ const FIRST_PAGE = {
 const MARK = { fingerprint: 'a1b2c3d4e5f60718', startsAt: '2026-10-25T08:00:00.000Z' };
 
 const POSTED_TS = '1792915201.000100';
-
-class RecordingLogger extends NoopLoggerAdapter {
-    readonly errors: {
-        message: string;
-        meta: Record<string, unknown> | undefined;
-    }[] = [];
-
-    override error(message: string, meta?: Record<string, unknown>): void {
-        this.errors.push({ message, meta });
-    }
-}
-
-function relayOver(...held: Parameters<TestSlack['holds']>[1][]) {
-    const slack = new TestSlack();
-    for (const message of held) {
-        slack.holds(CRITICAL, message);
-    }
-    const logger = new RecordingLogger();
-    const metrics = mockOf<RelayMetricsPort>({ deep: false });
-    const channels = { critical: CRITICAL, warning: WARNING };
-
-    return {
-        logger,
-        metrics,
-        relay: new RelayAlertsUseCase(slack, channels, logger, metrics),
-        slack,
-    };
-}
 
 function buriedUnder(count: number) {
     const { relay, slack } = relayOver(
@@ -140,7 +109,10 @@ describe('RelayAlertsUseCase', () => {
             FIRST_PAGE,
             {
                 channel: CRITICAL,
-                message: resolvedMessage(resolvedAlert()),
+                message: {
+                    ...resolvedMessage(resolvedAlert()),
+                    mark: { ...MARK, status: 'reply-pending' },
+                },
                 method: 'update',
                 ts: POSTED_TS,
             },
@@ -149,6 +121,12 @@ describe('RelayAlertsUseCase', () => {
                 message: resolutionReply(resolvedAlert()),
                 method: 'post',
                 threadTs: POSTED_TS,
+            },
+            {
+                channel: CRITICAL,
+                message: resolvedMessage(resolvedAlert()),
+                method: 'update',
+                ts: POSTED_TS,
             },
         ]);
     });
@@ -162,16 +140,8 @@ describe('RelayAlertsUseCase', () => {
 
         await relay.execute([resolvedAlert()]);
 
-        // Then - the message refreshed, no second reply
-        expect(slack.calls).toStrictEqual([
-            FIRST_PAGE,
-            {
-                channel: CRITICAL,
-                message: resolvedMessage(resolvedAlert()),
-                method: 'update',
-                ts: POSTED_TS,
-            },
-        ]);
+        // Then - no second reply or edit
+        expect(slack.calls).toStrictEqual([FIRST_PAGE]);
     });
 
     test('a resolved alert whose incident was never posted is posted resolved', async () => {
@@ -318,7 +288,10 @@ describe('RelayAlertsUseCase', () => {
             { ...FIRST_PAGE, channel: WARNING },
             {
                 channel: WARNING,
-                message: resolvedMessage(warning),
+                message: {
+                    ...resolvedMessage(warning),
+                    mark: { ...MARK, status: 'reply-pending' },
+                },
                 method: 'update',
                 ts: '1792915209.000100',
             },
@@ -327,6 +300,12 @@ describe('RelayAlertsUseCase', () => {
                 message: resolutionReply(warning),
                 method: 'post',
                 threadTs: '1792915209.000100',
+            },
+            {
+                channel: WARNING,
+                message: resolvedMessage(warning),
+                method: 'update',
+                ts: '1792915209.000100',
             },
         ]);
     });
@@ -347,6 +326,62 @@ describe('RelayAlertsUseCase', () => {
             ['post', CRITICAL],
             ['readHistory', WARNING],
             ['post', WARNING],
+        ]);
+    });
+
+    test('a late opening cannot reopen a resolved incident', async () => {
+        // Given - a late opening cannot reopen a resolved incident
+        const { relay, slack } = relayOver({
+            mark: { ...MARK, status: 'resolved' },
+            ts: POSTED_TS,
+        });
+        await relay.execute([firingAlert()]);
+        // Then - verify the delivery outcome
+        expect(slack.calls).toStrictEqual([FIRST_PAGE]);
+    });
+
+    test('a refused reply is resumed after restart, even across a late opening', async () => {
+        // Given - a refused reply is resumed after restart, even across a late opening
+        const { relay, slack, logger, metrics } = relayOver({
+            mark: { ...MARK, status: 'firing' },
+            ts: POSTED_TS,
+        });
+        slack.refuses = 'post';
+        // Then - verify the delivery outcome
+        await expect(relay.execute([resolvedAlert()])).resolves.toStrictEqual({
+            failed: 1,
+            relayed: 0,
+        });
+        slack.refuses = undefined;
+        const restarted = new RelayAlertsUseCase(
+            slack,
+            { critical: CRITICAL, warning: WARNING },
+            logger,
+            metrics,
+        );
+        await restarted.execute([firingAlert(), resolvedAlert(), resolvedAlert()]);
+        expect(slack.calls.map((call) => call.method)).toStrictEqual([
+            'readHistory',
+            'update',
+            'post',
+            'readHistory',
+            'readHistory',
+            'post',
+            'update',
+            'readHistory',
+        ]);
+    });
+
+    test('simultaneous deliveries serialize the lookup and post', async () => {
+        // Given - simultaneous deliveries serialize the lookup and post
+        const { relay, slack } = relayOver();
+        await Promise.all([relay.execute([firingAlert()]), relay.execute([firingAlert()])]);
+        // Then - verify the delivery outcome
+        expect(slack.calls.map((call) => call.method)).toStrictEqual([
+            'readHistory',
+            'post',
+            'readHistory',
+            'update',
         ]);
     });
 });

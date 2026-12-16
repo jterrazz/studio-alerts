@@ -60,7 +60,9 @@ The resolved form keeps the title, says how long the incident lasted between two
 
 ## When Slack fails
 
-Every Slack call that fails (`ok: false`, an HTTP error, no answer, a second `429` in a row) fails the alert it was made for, logged with its fingerprint; the other alerts of the notification are still relayed. If any failed, the relay answers Grafana `502`. Grafana does not retry it: it logs `notify retry canceled due to unrecoverable error after 1 attempts` and sends a firing alert again only at its repeat interval, and a resolution never. When it does, the lookup makes the resend idempotent, since an alert already posted is found and edited rather than posted twice.
+Every Slack call that fails (`ok: false`, an HTTP error, no answer, a second `429` in a row) fails the alert it was made for, logged with its fingerprint; the other alerts of the notification are still relayed. If any failed, the relay answers Grafana `502`. Grafana may send the group again at the next group interval, including a failed resolution. An incident that ends during the outage can disappear. The batch shares a 25 second deadline. Concurrent deliveries of one incident serialize within the process. A green edit stores `reply-pending` until the thread reply succeeds. A resend can finish the thread after a restart. A lost acknowledgement after a successful reply can duplicate that reply.
+
+Query errors produce a warning per source per batch. Missing data warns per rule. Neither inherits a threshold value or a critical mention. A mixed error batch stays open while any entry fires. The first active incident identifies the summary, so a change in membership can start a separate message. Truncated notifications are refused.
 
 So the relay retries what it safely can, once:
 

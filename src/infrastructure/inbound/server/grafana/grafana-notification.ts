@@ -18,7 +18,10 @@ const alertSchema = z.object({
     status: z.enum(['firing', 'resolved']),
 });
 
-const notificationSchema = z.object({ alerts: z.array(alertSchema) });
+const notificationSchema = z.object({
+    alerts: z.array(alertSchema),
+    truncatedAlerts: z.literal(0).optional(),
+});
 
 /** The alerts of a Grafana webhook notification, or undefined when the body is not one. */
 export function alertsOf(body: unknown): Alert[] | undefined {

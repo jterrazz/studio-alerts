@@ -245,4 +245,13 @@ describe('alert-message', () => {
             text: 'Resolved at <!date^1792920300^{time} · {date_short_pretty}|2026-10-25T09:25:00.000Z>, after 1 h 25 min.',
         });
     });
+
+    test('renders the action with escaped text', () => {
+        // Given - an explicit first step
+        const alert = firingAlert({ annotations: { action: 'Read <logs>' } });
+        // Then - the first step gets a section
+        expect(firingMessage(alert, { firstPost: true }).attachment?.blocks).toContainEqual(
+            section('*First step* Read &lt;logs&gt;'),
+        );
+    });
 });
