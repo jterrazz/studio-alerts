@@ -27,11 +27,11 @@ describe('environmentOf', () => {
         ]);
     });
 
-    test('a platform or shared-app namespace, any other, or none, names no environment', () => {
-        // Given - a platform namespace, a shared app's (one release for every environment), others with no suffix, and none
+    test('a service namespace, an unknown suffix or no namespace, names no environment', () => {
+        // Given - a service namespace, an unrecognised suffix, others with no suffix, and none
         const namespaces = [
             { namespace: 'services-telemetry' },
-            { namespace: 'studio-intelligence' },
+            { namespace: 'example-worker' },
             { namespace: 'prod-tools' },
             { namespace: 'preprod' },
             {},

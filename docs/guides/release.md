@@ -6,14 +6,14 @@ How a change reaches the cluster. There is no version to cut: the relay ships as
 
 1. **The gate.** `.github/workflows/check.yaml` runs the shared `studio-actions` check workflow on every pull request into `main`: the same `make check` the [Develop](develop.md) loop ends on.
 2. **The image.** `.github/workflows/deploy.yaml` runs `studio-actions`' `deploy-docker` workflow on every push to `main`: it checks the tree while it builds `studio-alerts` from the `Dockerfile` (`npm ci`, `npm run build`, then the production dependencies alone, on `node:24-alpine`, as a non-root user) and pushes it to the platform registry.
-3. **The rollout.** The same workflow deploys `.infrastructure/manifest.yaml` through the platform's manifest chart, as the repository's GitHub OIDC identity: namespace `studio-alerts` (a shared app: one release for every environment's alerts, `scope: shared`), port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from the app's Infisical folder (env `prod`; `/studio-alerts` today, a path the chart derives from the app's name and the manifest never writes), the `telemetry` capability and the internet it `consumes`, and a NetworkPolicy that admits Grafana's pods alone (`exposes … to: [grafana]`). The manifest's root `deploy: push` is what deploys it; a `v*` tag runs nothing. The workflow renders the manifest with the chart before it builds anything, and the pull request's check does too, so a manifest the chart refuses never reaches the cluster.
+3. **The rollout.** The same workflow deploys `.infrastructure/manifest.yaml` through the platform's manifest chart, as the repository's GitHub OIDC identity: namespace `studio-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from the app's Infisical folder (env `prod`; `/applications/studio-alerts`, a path the chart derives from the app's name and the manifest never writes), the `telemetry` capability and the internet it `consumes`, and a NetworkPolicy that admits Grafana's pods alone (`exposes … to: [grafana]`). The manifest's `environments.prod.deploy: push` is what deploys it; a `v*` tag runs nothing. The workflow renders the manifest with the chart before it builds anything, and the pull request's check does too, so a manifest the chart refuses never reaches the cluster.
 
 ## The URL Grafana calls
 
 The relay has no ingress. The chart's Service is `ClusterIP` on the pod's own port, 8080, so Grafana's webhook contact point calls:
 
 ```text
-http://studio-alerts.studio-alerts.svc.cluster.local:8080/grafana
+http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
 ```
 
 One number everywhere: the Service, the NetworkPolicy that admits Grafana and Grafana's own egress rule, in the infrastructure repository, all say 8080. The contact point, the notification policy and the fallback route for alerts about the relay are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
