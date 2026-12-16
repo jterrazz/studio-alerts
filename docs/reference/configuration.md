@@ -10,6 +10,7 @@ The relay reads its environment once, at start, in `src/infrastructure/inbound/c
 | `SLACK_CHANNEL_CRITICAL` | see below |         | The channel of critical incidents (`C0...`, an id, not a name)            |
 | `SLACK_CHANNEL_WARNING`  | see below |         | The channel of warnings, and of any severity other than `critical`        |
 | `SLACK_CHANNEL_ID`       | see below |         | The fallback of both: the one channel of a local or dev run               |
+| `HEARTBEAT_URL`          | in prod   |         | The private URL of the **Alerting** heartbeat in Better Stack             |
 | `PORT`                   | no        | `8080`  | The HTTP port; the platform's chart injects it from the workload's `port` |
 | `LOG_LEVEL`              | no        | `info`  | `debug`, `info`, `warn`, `error` or `silent`                              |
 
@@ -33,16 +34,16 @@ A bot can only edit the messages it posted, and only reads a channel it is a mem
 
 ## Secrets
 
-In the cluster, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` come from Infisical, project `studio-infrastructure`, environment `prod`, path `/applications/studio-alerts`; the platform's chart derives the folder from the app's name, so the manifest never writes it: `runtime.studio-alerts.secrets` in `.infrastructure/manifest.yaml` renders the `InfisicalSecret` that syncs exactly those keys into the pod. Each listed key is mounted as a `secretKeyRef` with no `optional`, so a key listed before it exists in Infisical keeps the pod from starting (`CreateContainerConfigError`): create the key, then list it. The plain Slack webhook the fallback route uses is not the relay's: it stays in the infrastructure repository's Grafana folder, `/services/telemetry/grafana`.
+In the cluster, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL`, `SLACK_CHANNEL_WARNING` and `HEARTBEAT_URL` come from Infisical, project `studio-infrastructure`, environment `prod`, path `/applications/studio-alerts`; the platform's chart derives the folder from the app's name, so the manifest never writes it: `runtime.studio-alerts.secrets` in `.infrastructure/manifest.yaml` renders the `InfisicalSecret` that syncs exactly those keys into the pod. Each listed key is mounted as a `secretKeyRef` with no `optional`, so a key listed before it exists in Infisical keeps the pod from starting (`CreateContainerConfigError`): create the key, then list it. The plain Slack webhook the fallback route uses is not the relay's: it stays in the infrastructure repository's Grafana folder, `/services/telemetry/grafana`.
 
 ## Related
 
 - [Architecture](../concepts/architecture.md): what the relay does with the token.
 - [Release](../guides/release.md): the deployment that injects these.
 
-## Alert chain
+## Alerting heartbeat
 
-Create `HEARTBEAT_URL` in the same production application folder before
+Save the **Alerting** URL as `HEARTBEAT_URL` in the production folder before
 deploying this manifest. The program can still run locally without the key.
 Only the dedicated Grafana receiver on `/grafana` can renew it. A single
 firing watchdog needs a true threshold and a sample less than two minutes
