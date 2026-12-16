@@ -8,6 +8,7 @@ import type { SlackPort } from '../application/ports/outbound/slack.port.js';
 import { RelayAlertsUseCase } from '../application/use-cases/relay-alerts.use-case.js';
 import { configurationFrom } from '../infrastructure/inbound/configuration/environment-configuration.js';
 import { HonoServer } from '../infrastructure/inbound/server/hono.server.js';
+import { heartbeat } from '../infrastructure/outbound/heartbeat/heartbeat.js';
 import { SlackWebApi } from '../infrastructure/outbound/slack/slack-web-api.js';
 
 // invariant: the prefix of every metric the relay exports: `studio_alerts.deliveries` is written by
@@ -43,7 +44,14 @@ export function compose(
         logger,
         metrics,
     );
-    const server = new HonoServer(logger, relayAlerts);
+    const { heartbeatUrl } = configuration;
+    const server = new HonoServer(
+        logger,
+        relayAlerts,
+        heartbeatUrl === undefined
+            ? undefined
+            : async () => await heartbeat(heartbeatUrl, slack, configuration.slack.channels),
+    );
 
     return {
         [Symbol.asyncDispose]: async () => {

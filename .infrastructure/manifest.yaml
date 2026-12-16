@@ -45,17 +45,16 @@ health:
     checks:
         - name: relay-answers
           level: service
-          severity: critical
+          severity: warning
           http:
               connection: relay
               path: /health
         # invariant: an alert that did not reach Slack in the last 15 minutes. The counter exists only
         # once an alert was relayed, so no series is a quiet relay, not a broken one.
-        # hazard: this check's own alert leaves through the relay it judges; Grafana's fallback route
-        # (studio-infrastructure) is what still reaches Slack when the relay does not.
-        - name: slack-delivery
+        # hazard: a relay outage also interrupts its own notifications. Check delivery externally.
+        - name: deliveries-succeed
           level: service
-          severity: critical
+          severity: warning
           metric:
               query: sum(increase(studio_alerts_deliveries_total{outcome="failed"}[15m]))
               above: 0

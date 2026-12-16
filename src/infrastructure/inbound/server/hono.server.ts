@@ -16,11 +16,15 @@ export class HonoServer implements ServerPort {
     private listening: Listening | null = null;
     private readonly logger: LoggerPort;
 
-    constructor(logger: LoggerPort, relayAlerts: RelayAlertsUseCase) {
+    constructor(
+        logger: LoggerPort,
+        relayAlerts: RelayAlertsUseCase,
+        beat?: () => Promise<boolean>,
+    ) {
         this.logger = logger;
         this.app = new Hono();
         this.app.route('/health', createHealthRouter());
-        this.app.route('/grafana', createGrafanaRouter(relayAlerts));
+        this.app.route('/grafana', createGrafanaRouter(relayAlerts, beat));
         this.app.onError((error, c) => {
             this.logger.error('Request failed', { error, path: c.req.path });
             return c.json({ error: 'internal error' }, 500);

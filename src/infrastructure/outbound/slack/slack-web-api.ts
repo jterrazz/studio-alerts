@@ -93,6 +93,9 @@ export class SlackWebApi implements SlackPort {
         this.transport = transport ?? NODE_TRANSPORT;
     }
 
+    async authenticate(): Promise<void> {
+        await this.write('auth.test', {});
+    }
     async post(channel: string, message: SlackMessage, threadTs?: string): Promise<string> {
         const answer = await this.write('chat.postMessage', {
             ...wireOf(channel, message),

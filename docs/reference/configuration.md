@@ -4,14 +4,15 @@ The relay reads its environment once, at start, in `src/infrastructure/inbound/c
 
 ## Environment variables
 
-| Variable                 | Required  | Default | What it is                                                                |
-| ------------------------ | --------- | ------- | ------------------------------------------------------------------------- |
-| `SLACK_BOT_TOKEN`        | yes       |         | The Slack app's bot token; must start with `xoxb-`                        |
-| `SLACK_CHANNEL_CRITICAL` | see below |         | The channel of critical incidents (`C0...`, an id, not a name)            |
-| `SLACK_CHANNEL_WARNING`  | see below |         | The channel of warnings, and of any severity other than `critical`        |
-| `SLACK_CHANNEL_ID`       | see below |         | The fallback of both: the one channel of a local or dev run               |
-| `PORT`                   | no        | `8080`  | The HTTP port; the platform's chart injects it from the workload's `port` |
-| `LOG_LEVEL`              | no        | `info`  | `debug`, `info`, `warn`, `error` or `silent`                              |
+| Variable                 | Required     | Default | What it is                                                                |
+| ------------------------ | ------------ | ------- | ------------------------------------------------------------------------- |
+| `SLACK_BOT_TOKEN`        | yes          |         | The Slack app's bot token; must start with `xoxb-`                        |
+| `SLACK_CHANNEL_CRITICAL` | see below    |         | The channel of critical incidents (`C0...`, an id, not a name)            |
+| `SLACK_CHANNEL_WARNING`  | see below    |         | The channel of warnings, and of any severity other than `critical`        |
+| `SLACK_CHANNEL_ID`       | see below    |         | The fallback of both: the one channel of a local or dev run               |
+| `HEARTBEAT_URL`          | when enabled |         | The private URL of the **Alerting** heartbeat in Better Stack             |
+| `PORT`                   | no           | `8080`  | The HTTP port; the platform's chart injects it from the workload's `port` |
+| `LOG_LEVEL`              | no           | `info`  | `debug`, `info`, `warn`, `error` or `silent`                              |
 
 `OTEL_EXPORTER_OTLP_ENDPOINT`, injected by the platform's chart because the manifest `consumes: [telemetry]`, turns on the OTLP export of logs, traces and metrics that `@jterrazz/telemetry/register` loads; without it the relay logs to stdout only and counts nothing. Its one metric of its own is `studio_alerts.deliveries`, a counter by `outcome` (`ok`, `failed`), one increment per alert of a notification.
 
@@ -21,7 +22,7 @@ Each severity's channel is its own variable, else `SLACK_CHANNEL_ID`; an empty v
 
 ## The Slack app
 
-One Slack app with a bot user, installed in the workspace and invited to both channels. Its bot token scopes:
+The **Studio** Slack app has a bot user, installed in the workspace and invited to both channels. Its bot token scopes:
 
 | Scope              | For                                                              |
 | ------------------ | ---------------------------------------------------------------- |
@@ -33,9 +34,18 @@ A bot can only edit the messages it posted, and only reads a channel it is a mem
 
 ## Secrets
 
-In the cluster, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` come from Infisical, project `studio-infrastructure`, environment `prod`, path `/applications/studio-alerts`; the platform's chart derives the folder from the app's name, so the manifest never writes it: `runtime.studio-alerts.secrets` in `.infrastructure/manifest.yaml` renders the `InfisicalSecret` that syncs exactly those keys into the pod. Each listed key is mounted as a `secretKeyRef` with no `optional`, so a key listed before it exists in Infisical keeps the pod from starting (`CreateContainerConfigError`): create the key, then list it. The plain Slack webhook the fallback route uses is not the relay's: it stays in the infrastructure repository's Grafana folder, `/services/telemetry/grafana`.
+The production manifest reads `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` from Infisical, project `studio-infrastructure`, environment `prod`, path `/applications/studio-alerts`. Each declared key is required at startup. CI uses the **Studio** incoming webhook on `#alerts-warning` independently.
 
 ## Related
 
 - [Architecture](../concepts/architecture.md): what the relay does with the token.
 - [Release](../guides/release.md): the deployment that injects these.
+
+## Alerting heartbeat
+
+Save the **Alerting** URL as `HEARTBEAT_URL` in the production folder before
+adding it to the manifest’s secrets list. Without it, incident delivery still works and heartbeat requests fail closed.
+Only the dedicated Grafana receiver on `/grafana` can renew it. A single
+firing watchdog needs a true threshold and a sample less than two minutes
+old. An invalid beat returns 400. Missing configuration, a Slack refusal
+and an unavailable receiver return 502. No heartbeat request follows redirects.

@@ -2,9 +2,13 @@ import { Hono } from 'hono';
 
 import type { RelayAlertsUseCase } from '../../../../application/use-cases/relay-alerts.use-case.js';
 import { alertsOf } from './grafana-notification.js';
+import { freshHeartbeat } from './heartbeat.js';
 
 /** The webhook Grafana's contact point calls: 200 once every alert reached Slack, 502 when one did not, which a later group notification may repeat. */
-export const createGrafanaRouter = (relayAlerts: RelayAlertsUseCase) => {
+export const createGrafanaRouter = (
+    relayAlerts: RelayAlertsUseCase,
+    beat?: () => Promise<boolean>,
+) => {
     const app = new Hono();
 
     app.post('/', async (c) => {
@@ -12,6 +16,20 @@ export const createGrafanaRouter = (relayAlerts: RelayAlertsUseCase) => {
         const alerts = alertsOf(body);
         if (alerts === undefined) {
             return c.json({ error: 'not a Grafana webhook notification' }, 400);
+        }
+        if (
+            typeof body === 'object' &&
+            body !== null &&
+            'receiver' in body &&
+            body.receiver === 'studio-alerts-heartbeat'
+        ) {
+            if (!freshHeartbeat(body, Date.now() / 1000)) {
+                return c.json({ error: 'invalid heartbeat' }, 400);
+            }
+            if (beat === undefined || !(await beat())) {
+                return c.json({ error: 'heartbeat unavailable' }, 502);
+            }
+            return c.json({ relayed: 1 }, 200);
         }
         const { failed, relayed } = await relayAlerts.execute(alerts);
         if (failed > 0) {

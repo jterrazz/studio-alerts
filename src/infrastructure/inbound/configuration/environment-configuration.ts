@@ -10,6 +10,7 @@ import type {
 const DEFAULT_PORT = 8080;
 
 const environmentSchema = z.object({
+    HEARTBEAT_URL: z.url({ protocol: /^https$/u }).optional(),
     LOG_LEVEL: LoggerLevelSchema.default('info'),
     PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
     SLACK_BOT_TOKEN: z
@@ -33,6 +34,9 @@ export function configurationFrom(
     const { LOG_LEVEL, PORT, SLACK_BOT_TOKEN } = parsed.data;
 
     return {
+        ...(parsed.data.HEARTBEAT_URL === undefined
+            ? {}
+            : { heartbeatUrl: parsed.data.HEARTBEAT_URL }),
         http: { host: '0.0.0.0', port: PORT },
         logger: { level: LOG_LEVEL },
         slack: { botToken: SLACK_BOT_TOKEN, channels },
