@@ -39,3 +39,12 @@ In the cluster, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_W
 
 - [Architecture](../concepts/architecture.md): what the relay does with the token.
 - [Release](../guides/release.md): the deployment that injects these.
+
+## Alert chain
+
+Create `HEARTBEAT_URL` in the same production application folder before
+deploying this manifest. The program can still run locally without the key.
+Only the dedicated Grafana receiver on `/grafana` can renew it. A single
+firing watchdog needs a true threshold and a sample less than two minutes
+old. An invalid beat returns 400. Missing configuration, a Slack refusal
+and an unavailable receiver return 502. No heartbeat request follows redirects.

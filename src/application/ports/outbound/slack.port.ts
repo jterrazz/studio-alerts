@@ -2,6 +2,7 @@ import type { AlertStatus, Incident } from '../../../domain/alert/alert.js';
 
 /** The channels the relay writes to, as the Slack Web API exposes them. Every method rejects when Slack refuses or cannot be reached. */
 export interface SlackPort {
+    authenticate: () => Promise<void>;
     forBatch: (signal: AbortSignal) => SlackPort;
     /** Posts a message to the channel, or into a thread of it when `threadTs` is set, and resolves to its `ts`. */
     post: (channel: string, message: SlackMessage, threadTs?: string) => Promise<string>;

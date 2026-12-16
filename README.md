@@ -9,3 +9,13 @@ make check
 ```
 
 The manual starts at [docs/README.md](docs/README.md).
+
+## Alerts
+
+`relay-answers` warns when this service cannot accept requests.
+`deliveries-succeed` warns on failed deliveries in fifteen minutes. Check DNS,
+Slack channel membership and rate limits. Confirm a subsequent successful
+delivery and reconcile any missing resolutions before closing the incident.
+
+The alert chain heartbeat checks identity and channel reads. A healthy beat
+cannot prove that a new message, edit and thread reply reached both channels.

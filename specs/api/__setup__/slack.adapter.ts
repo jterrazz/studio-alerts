@@ -30,6 +30,10 @@ export class TestSlack implements SlackPort {
         return this;
     }
 
+    async authenticate(): Promise<void> {
+        await Promise.resolve();
+    }
+
     reset(): void {
         this.calls.length = 0;
         this.channels = new Map();

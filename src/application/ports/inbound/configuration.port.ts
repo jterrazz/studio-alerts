@@ -5,6 +5,7 @@ import type { ServerConfiguration } from './server.port.js';
 
 /** Everything the process reads from its environment, read once at start. */
 export interface Configuration {
+    heartbeatUrl?: string;
     http: ServerConfiguration;
     logger: { level: LoggerLevel };
     slack: SlackConfiguration;

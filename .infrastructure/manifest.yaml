@@ -24,7 +24,7 @@ runtime:
             memoryLimit: 128Mi
         # hazard: each key is a secretKeyRef with no `optional`: one missing from Infisical leaves the pod in
         # CreateContainerConfigError, so a key is created there before it is listed here.
-        secrets: [SLACK_BOT_TOKEN, SLACK_CHANNEL_CRITICAL, SLACK_CHANNEL_WARNING]
+        secrets: [SLACK_BOT_TOKEN, SLACK_CHANNEL_CRITICAL, SLACK_CHANNEL_WARNING, HEARTBEAT_URL]
 
 connections:
     exposes:
@@ -45,7 +45,7 @@ health:
     checks:
         - name: relay-answers
           level: service
-          severity: critical
+          severity: warning
           http:
               connection: relay
               path: /health
@@ -53,9 +53,9 @@ health:
         # once an alert was relayed, so no series is a quiet relay, not a broken one.
         # hazard: this check's own alert leaves through the relay it judges; Grafana's fallback route
         # (studio-infrastructure) is what still reaches Slack when the relay does not.
-        - name: slack-delivery
+        - name: deliveries-succeed
           level: service
-          severity: critical
+          severity: warning
           metric:
               query: sum(increase(studio_alerts_deliveries_total{outcome="failed"}[15m]))
               above: 0
