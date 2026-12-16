@@ -16,11 +16,11 @@ The relay has no ingress. The chart's Service is `ClusterIP` on the pod's own po
 http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
 ```
 
-One number everywhere: the Service, the NetworkPolicy that admits Grafana and Grafana's own egress rule, in the infrastructure repository, all say 8080. The contact point, the notification policy and the fallback route for alerts about the relay are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
+One number everywhere: the Service, the NetworkPolicy that admits Grafana and Grafana's own egress rule, in the infrastructure repository, all say 8080. The relay contact points and notification policy are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
 
 ## What the platform watches
 
-The manifest's `health.checks` are what the platform's prober asserts, beside the kubelet's probes: `relay-answers` (`GET /health` through the Service) and `slack-delivery`, which fails when an alert did not reach Slack in the last 15 minutes. The second reads `studio_alerts_deliveries_total{outcome="failed"}`, the counter the relay increments once per alert of a notification, `ok` or `failed`, exported over OTLP like its logs and traces. An alert about the relay cannot leave through the relay: Grafana's fallback route covers it.
+The manifest's `health.checks` are what the platform's prober asserts, beside the kubelet's probes: `relay-answers` (`GET /health` through the Service) and `deliveries-succeed`, which fails when an alert did not reach Slack in the last 15 minutes. The second reads `studio_alerts_deliveries_total{outcome="failed"}`, the counter the relay increments once per alert of a notification, `ok` or `failed`, exported over OTLP like its logs and traces. A stopped relay cannot report its own outage. Verify the external heartbeat independently.
 
 ## What the process does at startup
 

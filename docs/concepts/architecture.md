@@ -71,7 +71,7 @@ So the relay retries what it safely can, once:
 
 The health route never asks Slack: a restart would not bring Slack back, and would drop the notifications in flight.
 
-An alert about the relay itself cannot go through it. The infrastructure repository's Grafana notification policy routes anything labelled with the relay's namespace to the plain Slack incoming webhook, kept for that route alone, so a relay that is down is announced by the fallback, not by itself.
+Grafana sends every incident through the relay, including alerts about the relay. The external Alerting heartbeat detects a stalled delivery path when configured.
 
 ## Layers
 

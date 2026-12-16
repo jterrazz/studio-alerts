@@ -1,6 +1,6 @@
 # studio-alerts
 
-A relay between Grafana alerting and Slack. Grafana's Slack integration cannot edit a message, so every resolution lands as a second message; this relay receives Grafana's webhook and talks to the Slack Web API instead, so each incident is one message that turns from red to green when it resolves, with the resolution recorded in its thread.
+Grafana sends notifications to this relay. It uses the **Studio** Slack app’s bot token to post in `#alerts-critical` or `#alerts-warning`. Each incident has one message that turns green on resolution, with a reply in its thread. CI uses the same app’s incoming webhook for `#alerts-warning` and links to the failed run.
 
 ```bash
 make install
