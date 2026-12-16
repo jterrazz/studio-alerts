@@ -26,9 +26,11 @@ export function firingMessage(alert: Alert, { firstPost }: { firstPost: boolean 
     const severity = severityOf(alert);
     const title = escapeMrkdwn(titleOf(alert));
     const summary = textOf(alert.annotations.summary);
+    const action = textOf(alert.annotations.action);
     const blocks: SlackBlock[] = [
         section(`${MARKERS[severity]} *${title}*  \`${severity.toUpperCase()}\``),
         ...(summary === undefined ? [] : [section(summary)]),
+        ...(action === undefined ? [] : [section(`*First step* ${action}`)]),
         { fields: factsOf(alert), type: 'section' },
         ...actionsOf([panelButton(alert), runbookButton(alert), silenceButton(alert)]),
         contextOf(alert),

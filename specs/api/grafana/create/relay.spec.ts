@@ -145,7 +145,7 @@ describe('relay', () => {
             {
                 message: {
                     attachment: { fallback: '🟢 Resolved · signews-api · Event-loop lag high' },
-                    mark: { ...INCIDENT, status: 'resolved' },
+                    mark: { ...INCIDENT, status: 'reply-pending' },
                     text: '',
                 },
                 channel: 'C0CRITICAL',
@@ -160,6 +160,7 @@ describe('relay', () => {
                 method: 'post',
                 threadTs: POSTED_TS,
             },
+            { method: 'update', message: { mark: { ...INCIDENT, status: 'resolved' } } },
         ]);
     });
 });

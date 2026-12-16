@@ -331,4 +331,50 @@ describe('SlackWebApi', () => {
             ['POST', 'POST', 'GET', 'GET'],
         ]);
     });
+
+    test('a rate limit outside the batch budget fails without an early retry', async () => {
+        // Given - a rate limit outside the batch budget fails without an early retry
+        const { slack, waited } = slackAnswering(limited('90'));
+        // Then - verify the delivery outcome
+        await expect(slack.post('C', { text: 'hello' })).rejects.toThrow(
+            'Retry-After outside webhook budget',
+        );
+        expect(waited).toStrictEqual([]);
+    });
+
+    test('propagates the shared cancellation to fetch', async () => {
+        // Given - a batch which expired between calls
+        const slack = new SlackWebApi('test', {
+            fetch: async (_, init) => Response.json({ ok: init?.signal?.aborted }),
+            wait: async () => {
+                await Promise.resolve();
+            },
+        });
+        // Then - the wire sees the cancellation
+        await expect(
+            slack.forBatch(AbortSignal.abort()).update('C', 'TS', { text: 'ok' }),
+        ).resolves.toBeUndefined();
+    });
+
+    test('accepts inclusive Retry-After bounds and rejects malformed delays', async () => {
+        // Given - a zero delay and the full budget
+        const { slack, waited } = slackAnswering(
+            limited('0'),
+            ok(),
+            limited('25'),
+            ok(),
+            limited('-1'),
+            limited('bad'),
+        );
+        // Then - bad limits never lead to early writes
+        await slack.update('C', 'TS', { text: 'ok' });
+        await slack.update('C', 'TS', { text: 'ok' });
+        expect(waited).toStrictEqual([0, 25_000]);
+        await expect(slack.post('C', { text: 'one' })).rejects.toThrow(
+            'Retry-After outside webhook budget',
+        );
+        await expect(slack.post('C', { text: 'two' })).rejects.toThrow(
+            'Retry-After outside webhook budget',
+        );
+    });
 });

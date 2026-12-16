@@ -2,6 +2,9 @@ import type { Alert } from './alert.js';
 
 /** The title an alert is read by: `<unit> · <problem>`, or the problem alone when the rule sits in no folder. */
 export function titleOf({ labels }: Alert): string {
+    if (labels.unit !== undefined && labels.check !== undefined) {
+        return `${labels.unit} · ${labels.check}`;
+    }
     const app = unitOf(labels.grafana_folder ?? '');
     const alertname = labels.alertname ?? '';
     if (app === '') {
