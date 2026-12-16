@@ -10,10 +10,10 @@ identity:
         - name: Repository
           url: https://github.com/jterrazz/studio-alerts
 
-# invariant: one relay for every environment's alerts: one release in namespace studio-alerts,
-# deployed on a push to main.
-scope: shared
-deploy: push
+# invariant: production serves every environment from studio-alerts-prod.
+environments:
+    prod:
+        deploy: push
 
 runtime:
     studio-alerts:
