@@ -30,7 +30,7 @@ describe('environmentOf', () => {
     test('a platform or shared-app namespace, any other, or none, names no environment', () => {
         // Given - a platform namespace, a shared app's (one release for every environment), others with no suffix, and none
         const namespaces = [
-            { namespace: 'platform-telemetry' },
+            { namespace: 'services-telemetry' },
             { namespace: 'studio-intelligence' },
             { namespace: 'prod-tools' },
             { namespace: 'preprod' },
