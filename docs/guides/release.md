@@ -36,3 +36,13 @@ The image runs `node --enable-source-maps --import @jterrazz/telemetry/register 
 Keep every studio-actions reference at the same full commit SHA. Check the
 shared Self-test before moving the pins together. Verify the build, scan
 and rollout digests in the Deploy summary after the merge.
+
+## Release evidence
+
+The platform assigns the namespace and RoleBinding before the first release.
+Chart 4 runs the application with a read-only root. Use the bounded `/tmp`
+mount for scratch files and declared volumes for persistent data.
+
+Scan signs the digest, commit and hashes of the CycloneDX inventory and
+BuildKit provenance with Cosign. Deploy verifies that statement before Helm
+runs. The workflow retains the proof artifact for 30 days.
