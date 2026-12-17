@@ -50,7 +50,15 @@ export function compose(
         relayAlerts,
         heartbeatUrl === undefined
             ? undefined
-            : async () => await heartbeat(heartbeatUrl, slack, configuration.slack.channels),
+            : async () => {
+                  const accepted = await heartbeat(
+                      heartbeatUrl,
+                      slack,
+                      configuration.slack.channels,
+                  );
+                  logger.info('Alerting heartbeat', { accepted });
+                  return accepted;
+              },
     );
 
     return {
