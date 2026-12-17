@@ -23,7 +23,7 @@ runtime:
             memoryLimit: 128Mi
         # hazard: each key is a secretKeyRef with no `optional`: one missing from Infisical leaves the pod in
         # CreateContainerConfigError, so a key is created there before it is listed here.
-        secrets: [SLACK_BOT_TOKEN, SLACK_CHANNEL_CRITICAL, SLACK_CHANNEL_WARNING]
+        secrets: [SLACK_BOT_TOKEN, SLACK_CHANNEL_CRITICAL, SLACK_CHANNEL_WARNING, HEARTBEAT_URL]
 
 connections:
     exposes:

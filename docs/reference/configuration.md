@@ -43,8 +43,7 @@ The production manifest reads `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `S
 
 ## Alerting heartbeat
 
-Save the **Alerting** URL as `HEARTBEAT_URL` in the production folder before
-adding it to the manifest’s secrets list. Without it, incident delivery still works and heartbeat requests fail closed.
+Production requires `HEARTBEAT_URL` in the relay folder. The `Alerting heartbeat` log records only the outcome. `accepted: true` means Better Stack returned HTTP 2xx. A refusal or a failed Slack check records `false`.
 Only the dedicated Grafana receiver on `/grafana` can renew it. A single
 firing watchdog needs a true threshold and a sample less than two minutes
 old. An invalid beat returns 400. Missing configuration, a Slack refusal
