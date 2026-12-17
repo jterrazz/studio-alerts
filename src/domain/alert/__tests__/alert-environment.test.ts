@@ -30,7 +30,7 @@ describe('environmentOf', () => {
     test('a service namespace, an unknown suffix or no namespace, names no environment', () => {
         // Given - a service namespace, an unrecognised suffix, others with no suffix, and none
         const namespaces = [
-            { namespace: 'services-telemetry' },
+            { namespace: 'telemetry-grafana' },
             { namespace: 'example-worker' },
             { namespace: 'prod-tools' },
             { namespace: 'preprod' },
