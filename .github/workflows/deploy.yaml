@@ -18,6 +18,6 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
         with:
             image-name: studio-alerts

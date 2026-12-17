@@ -30,3 +30,9 @@ The image runs `node --enable-source-maps --import @jterrazz/telemetry/register 
 
 - [Configuration](../reference/configuration.md): the environment the deployed process reads.
 - [HTTP API](../reference/http-api.md): what Grafana reads in each status code.
+
+## Updating shared actions
+
+Keep every studio-actions reference at the same full commit SHA. Check the
+shared Self-test before moving the pins together. Verify the build, scan
+and rollout digests in the Deploy summary after the merge.
