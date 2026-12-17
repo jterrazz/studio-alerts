@@ -21,4 +21,4 @@ jobs:
         steps:
             # hazard: a workflow_run job has OIDC access. Never check out the triggering revision.
             - name: Notify Slack
-              uses: jterrazz/studio-actions/actions/notify-failure@8fbf72330325f7355b9fe0bf18c8894b1d4e6e48
+              uses: jterrazz/studio-actions/actions/notify-failure@a09cbbd8661503ee6995ed00f673dc5b9a3f9f36
