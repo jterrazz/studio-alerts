@@ -8,4 +8,4 @@ on:
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@a09cbbd8661503ee6995ed00f673dc5b9a3f9f36
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@1e8a237fa94b054209f27e6f5b0b34e364586d91
