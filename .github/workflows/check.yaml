@@ -5,7 +5,10 @@ on:
     pull_request:
         branches: [main]
 
+permissions:
+    contents: read
+
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@45ca93e6e1b59803b68e26bcc25d92c41afec34f
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@4af786a4905ddf9d3c407fa4f6d20b7d52a54913

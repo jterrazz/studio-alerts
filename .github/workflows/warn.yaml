@@ -18,7 +18,8 @@ jobs:
         permissions:
             id-token: write
         runs-on: ubuntu-26.04-arm
+        timeout-minutes: 5
         steps:
             # hazard: a workflow_run job has OIDC access. Never check out the triggering revision.
             - name: Notify Slack
-              uses: jterrazz/studio-actions/actions/notify-failure@45ca93e6e1b59803b68e26bcc25d92c41afec34f
+              uses: jterrazz/studio-actions/actions/notify-failure@4af786a4905ddf9d3c407fa4f6d20b7d52a54913

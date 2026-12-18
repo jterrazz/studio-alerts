@@ -4,6 +4,9 @@ run-name: Deploy ${{ github.ref_name }} · ${{ github.event_name == 'schedule' &
 on:
     push:
         branches: [main]
+        paths-ignore:
+            - 'docs/**'
+            - '*.md'
     # value: the weekly rebuild, on Sundays, so the base image's patches ship though no commit lands; it
     # deploys like a push to main. The minute is staggered across the estate's apps.
     schedule:
@@ -18,6 +21,6 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@45ca93e6e1b59803b68e26bcc25d92c41afec34f
+        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@4af786a4905ddf9d3c407fa4f6d20b7d52a54913
         with:
             image-name: studio-alerts
