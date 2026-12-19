@@ -5,23 +5,22 @@
     "author": "Jean-Baptiste Terrazzoni <contact@jterrazz.com>",
     "type": "module",
     "scripts": {
-        "build": "typescript build",
-        "dev": "typescript dev",
+        "build": "bun build --compile --aot --trim src/index.ts --outfile dist/server",
+        "dev": "bun --watch src/index.ts",
         "lint": "typescript check",
-        "start": "node --enable-source-maps --import @jterrazz/telemetry/register dist/index.js",
+        "start": "./dist/server",
         "test": "vitest --run"
     },
     "dependencies": {
         "@hono/node-server": "^2.1.13",
-        "@jterrazz/telemetry": "^1.1.5",
-        "@opentelemetry/api": "^1.10.0",
-        "@opentelemetry/core": "^3.0.0",
+        "@jterrazz/telemetry": "^2.0.0",
         "hono": "^4.13.27",
         "zod": "^4.6.7"
     },
     "devDependencies": {
         "@jterrazz/test": "^19.2.0",
         "@jterrazz/typescript": "^12.4.0",
+        "@types/bun": "^1.5.0",
         "@types/node": "^25.9.13",
         "vitest": "^5.1.2"
     },
@@ -30,5 +29,6 @@
     },
     "engines": {
         "node": "24.x.x"
-    }
+    },
+    "packageManager": "bun@1.5.0"
 }

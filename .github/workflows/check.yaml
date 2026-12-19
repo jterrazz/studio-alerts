@@ -11,4 +11,4 @@ permissions:
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@88765196da660f7bfdad12789c621c43ac485681
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@fbaac8dc109fa0390f91a99e6c3d5ca082452d70

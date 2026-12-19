@@ -1,3 +1,4 @@
+import { traceHttpServer } from '@jterrazz/telemetry';
 import type { LoggerPort } from '@jterrazz/telemetry';
 import { Hono } from 'hono';
 
@@ -41,7 +42,11 @@ export class HonoServer implements ServerPort {
     }
 
     async start(configuration: ServerConfiguration): Promise<void> {
-        this.listening = await listen(this.app.fetch, configuration);
+        this.listening = await listen(
+            async (request) =>
+                await traceHttpServer(request, async () => await this.app.fetch(request)),
+            configuration,
+        );
         this.logger.info('HTTP server listening', {
             host: configuration.host,
             port: this.listening.port,
