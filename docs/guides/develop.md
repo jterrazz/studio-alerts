@@ -6,7 +6,7 @@ How a change is made to the relay: the toolchain, the loop, the gate every chang
 
 Bun 1.5.0 installs the dependencies and compiles the service. Node 24 runs Vitest and the quality tools. Every relative import carries its `.js` extension. Two `@jterrazz` devDependencies carry the toolchain, and nothing else is configured directly:
 
-- **`@jterrazz/typescript`**: tsc, oxlint, oxfmt, knip, the docs and names gates and mutation testing, behind `typescript check`, `fix` and `mutation`.
+- **`@jterrazz/typescript`**: tsrs, Oxlint with tsrs-lint, Oxfmt, knip, the docs and names gates and mutation testing, behind `typescript check`, `fix` and `mutation`.
 - **`@jterrazz/test`**: the spec framework and its vitest projects, described in [Test](test.md).
 
 `studio.config.ts` declares an `api` on `bun`, the `test()` preset, and the hexagonal layer map. `tsconfig.json`, `oxlint.config.ts`, `oxfmt.config.ts` and `vitest.config.ts` are derived from it: `typescript fix` writes them, `typescript check` refuses one that says anything else. The runtime dependencies are four: `hono` and `@hono/node-server` for the server, `zod` for the webhook and the environment, `@jterrazz/telemetry` for the logger and the OTLP export.

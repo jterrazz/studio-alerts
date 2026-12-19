@@ -44,9 +44,14 @@ and rollout digests in the Deploy summary after the merge.
 ## Release evidence
 
 The platform assigns the namespace and RoleBinding before the first release.
-Chart 4 runs the application with a read-only root. Use the bounded `/tmp`
+The pinned manifest chart runs the application with a read-only root. Use the bounded `/tmp`
 mount for scratch files and declared volumes for persistent data.
 
 Scan signs the digest, commit and hashes of the CycloneDX inventory and
 BuildKit provenance with Cosign. Deploy verifies that statement before Helm
 runs. The workflow retains the proof artifact for 30 days.
+
+Verify records a successful digest per environment. Pruning keeps the
+two most recent verified runs and live revisions across environments.
+Warn covers failed Deploy runs from main. A release triggered directly
+by a tag needs a separate check of its run and production digest.
