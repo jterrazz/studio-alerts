@@ -1,3 +1,5 @@
+import { traceHttpClient } from '@jterrazz/telemetry';
+
 import type { SlackChannels } from '../../../application/ports/inbound/configuration.port.js';
 import type { SlackPort } from '../../../application/ports/outbound/slack.port.js';
 
@@ -18,7 +20,10 @@ export async function heartbeat(
                 cursor: undefined,
             });
         }
-        const response = await send(url, { redirect: 'error', signal });
+        const response = await traceHttpClient(
+            'GET',
+            async () => await send(url, { redirect: 'error', signal }),
+        );
         return response.ok;
     } catch {
         return false;

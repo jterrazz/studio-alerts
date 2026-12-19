@@ -46,3 +46,7 @@ A message format change is the relay's to make; what each element is for is fixe
 - [Architecture](../concepts/architecture.md): the layers a change lands in.
 - [Test](test.md): what proves it.
 - [Release](release.md): what happens once it merges.
+
+## Traces
+
+Grafana requests carry the parent context. Slack and heartbeat calls have local client spans. Neither receives trace headers. The heartbeat address, request headers and payload stay out of telemetry. The health route bypasses tracing.

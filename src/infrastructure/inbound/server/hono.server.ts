@@ -27,7 +27,7 @@ export class HonoServer implements ServerPort {
         this.app.route('/health', createHealthRouter());
         this.app.route('/grafana', createGrafanaRouter(relayAlerts, beat));
         this.app.onError((error, c) => {
-            this.logger.error('Request failed', { error, path: c.req.path });
+            this.logger.error('Request failed', { type: error.name });
             return c.json({ error: 'internal error' }, 500);
         });
     }
@@ -42,11 +42,16 @@ export class HonoServer implements ServerPort {
     }
 
     async start(configuration: ServerConfiguration): Promise<void> {
-        this.listening = await listen(
-            async (request) =>
-                await traceHttpServer(request, async () => await this.app.fetch(request)),
-            configuration,
-        );
+        this.listening = await listen(async (request) => {
+            if (new URL(request.url).pathname === '/health') {
+                return await this.app.fetch(request);
+            }
+            return await traceHttpServer(request, async () => {
+                const response = await this.app.fetch(request);
+                this.logger.debug('HTTP request', { status: response.status });
+                return response;
+            });
+        }, configuration);
         this.logger.info('HTTP server listening', {
             host: configuration.host,
             port: this.listening.port,
