@@ -1,3 +1,4 @@
+import { createTracer } from '@jterrazz/telemetry';
 import { Hono } from 'hono';
 
 import type { RelayAlertsUseCase } from '../../../../application/use-cases/relay-alerts.use-case.js';
@@ -12,6 +13,7 @@ export const createGrafanaRouter = (
     const app = new Hono();
 
     app.post('/', async (c) => {
+        createTracer().setAttribute('http.route', '/grafana');
         const body: unknown = await c.req.json().catch(() => undefined);
         const alerts = alertsOf(body);
         if (alerts === undefined) {

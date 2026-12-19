@@ -1,0 +1,400 @@
+{
+    "description": "Which requests or background operations were slow or failed? Inspect spans and correlated logs for studio-alerts.",
+    "editable": false,
+    "graphTooltip": 1,
+    "panels": [
+        {
+            "id": 210,
+            "type": "row",
+            "title": "Traces",
+            "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 24,
+                "h": 1
+            },
+            "collapsed": false,
+            "panels": []
+        },
+        {
+            "id": 211,
+            "type": "table",
+            "title": "Slow or failed traces · 250 ms and above or error",
+            "description": "Latest 50 matching traces. Duration is the longest matching span. Errors counts failed spans, including nested failures. Select the ID to open Explore.",
+            "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victoria-spans"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "victoriametrics-logs-datasource",
+                        "uid": "victoria-spans"
+                    },
+                    "expr": "\"resource_attr:service.name\":=\"studio-alerts\" \"resource_attr:deployment.environment\":=\"prod\" trace_id:* (duration:>=250000000 OR status_code:=2) | stats by (trace_id) max(_time) seen,max(duration) longest,count() if (status_code:=2) errors | sort by (seen desc) | limit 50 | stats by (trace_id,seen) max(longest) longest,max(errors) errors | sort by (seen desc)",
+                    "legendFormat": "",
+                    "refId": "A",
+                    "queryType": "stats"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "locale",
+                    "noValue": "—",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "value": null,
+                                "color": "text"
+                            }
+                        ]
+                    },
+                    "mappings": [
+                        {
+                            "type": "special",
+                            "options": {
+                                "match": "null+nan",
+                                "result": {
+                                    "text": "—",
+                                    "color": "#89939f"
+                                }
+                            }
+                        }
+                    ],
+                    "custom": {
+                        "align": "auto"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "trace_id"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Trace",
+                                        "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-traces%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22jaeger%22%2C%22uid%22%3A%22victoria-traces%22%7D%2C%22refId%22%3A%22A%22%2C%22query%22%3A%22${__value.raw}%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+                                        "targetBlank": false
+                                    },
+                                    {
+                                        "title": "Logs across services",
+                                        "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-logs%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22victoriametrics-logs-datasource%22%2C%22uid%22%3A%22victoria-logs%22%7D%2C%22refId%22%3A%22A%22%2C%22expr%22%3A%22%7Bdeployment.environment%3D%5C%22prod%5C%22%7D%20trace_id%3A%3D%5C%22${__value.raw}%5C%22%20%7C%20fields%20_time%2Cservice.name%2Ctrace_id%2Cspan_id%2Cseverity_text%2Croute%2Cstatus%2CdurationMs%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 355
+                            },
+                            {
+                                "id": "unit",
+                                "value": "string"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Duration"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "ns"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Time UTC"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 236
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "footer": {
+                    "show": false
+                },
+                "sortBy": [
+                    {
+                        "desc": true,
+                        "displayName": "Time UTC"
+                    }
+                ]
+            },
+            "transformations": [
+                {
+                    "id": "labelsToFields",
+                    "options": {
+                        "mode": "columns",
+                        "valueLabel": "__name__"
+                    }
+                },
+                {
+                    "id": "merge",
+                    "options": {}
+                },
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {
+                            "Time": true,
+                            "__name__": true
+                        },
+                        "renameByName": {
+                            "seen": "Time UTC",
+                            "trace_id": "trace_id",
+                            "longest": "Duration",
+                            "errors": "Errors"
+                        },
+                        "indexByName": {
+                            "seen": 0,
+                            "trace_id": 1,
+                            "longest": 2,
+                            "errors": 3
+                        }
+                    }
+                }
+            ],
+            "links": [],
+            "gridPos": {
+                "x": 0,
+                "y": 1,
+                "w": 24,
+                "h": 12
+            }
+        },
+        {
+            "id": 212,
+            "type": "table",
+            "title": "Recent traces · all outcomes",
+            "description": "Latest 50 matching traces. Duration is the longest matching span. Errors counts failed spans, including nested failures. Select the ID to open Explore.",
+            "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victoria-spans"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "victoriametrics-logs-datasource",
+                        "uid": "victoria-spans"
+                    },
+                    "expr": "\"resource_attr:service.name\":=\"studio-alerts\" \"resource_attr:deployment.environment\":=\"prod\" trace_id:* | stats by (trace_id) max(_time) seen,max(duration) longest,count() if (status_code:=2) errors | sort by (seen desc) | limit 50 | stats by (trace_id,seen) max(longest) longest,max(errors) errors | sort by (seen desc)",
+                    "legendFormat": "",
+                    "refId": "A",
+                    "queryType": "stats"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "locale",
+                    "noValue": "—",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "value": null,
+                                "color": "text"
+                            }
+                        ]
+                    },
+                    "mappings": [
+                        {
+                            "type": "special",
+                            "options": {
+                                "match": "null+nan",
+                                "result": {
+                                    "text": "—",
+                                    "color": "#89939f"
+                                }
+                            }
+                        }
+                    ],
+                    "custom": {
+                        "align": "auto"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "trace_id"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Trace",
+                                        "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-traces%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22jaeger%22%2C%22uid%22%3A%22victoria-traces%22%7D%2C%22refId%22%3A%22A%22%2C%22query%22%3A%22${__value.raw}%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+                                        "targetBlank": false
+                                    },
+                                    {
+                                        "title": "Logs across services",
+                                        "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-logs%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22victoriametrics-logs-datasource%22%2C%22uid%22%3A%22victoria-logs%22%7D%2C%22refId%22%3A%22A%22%2C%22expr%22%3A%22%7Bdeployment.environment%3D%5C%22prod%5C%22%7D%20trace_id%3A%3D%5C%22${__value.raw}%5C%22%20%7C%20fields%20_time%2Cservice.name%2Ctrace_id%2Cspan_id%2Cseverity_text%2Croute%2Cstatus%2CdurationMs%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 355
+                            },
+                            {
+                                "id": "unit",
+                                "value": "string"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Duration"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "ns"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Time UTC"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 236
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "footer": {
+                    "show": false
+                },
+                "sortBy": [
+                    {
+                        "desc": true,
+                        "displayName": "Time UTC"
+                    }
+                ]
+            },
+            "transformations": [
+                {
+                    "id": "labelsToFields",
+                    "options": {
+                        "mode": "columns",
+                        "valueLabel": "__name__"
+                    }
+                },
+                {
+                    "id": "merge",
+                    "options": {}
+                },
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {
+                            "Time": true,
+                            "__name__": true
+                        },
+                        "renameByName": {
+                            "seen": "Time UTC",
+                            "trace_id": "trace_id",
+                            "longest": "Duration",
+                            "errors": "Errors"
+                        },
+                        "indexByName": {
+                            "seen": 0,
+                            "trace_id": 1,
+                            "longest": 2,
+                            "errors": 3
+                        }
+                    }
+                }
+            ],
+            "links": [],
+            "gridPos": {
+                "x": 0,
+                "y": 13,
+                "w": 24,
+                "h": 12
+            }
+        }
+    ],
+    "refresh": "1m",
+    "schemaVersion": 39,
+    "templating": {
+        "list": []
+    },
+    "annotations": {
+        "list": [
+            {
+                "builtIn": 1,
+                "datasource": {
+                    "type": "grafana",
+                    "uid": "-- Grafana --"
+                },
+                "enable": true,
+                "hide": true,
+                "iconColor": "#5794F2",
+                "name": "Annotations & Alerts",
+                "type": "dashboard"
+            },
+            {
+                "name": "Generation changed",
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoria-metrics"
+                },
+                "enable": true,
+                "iconColor": "#5794F2",
+                "step": "1m",
+                "titleFormat": "Generation changed",
+                "textFormat": "{{namespace}} / {{deployment}}",
+                "target": {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "victoria-metrics"
+                    },
+                    "expr": "(changes((max by(namespace,deployment)(kube_deployment_metadata_generation{namespace=~\"studio-alerts-.+\"}))[3m:1m]) > 0) unless (changes((max by(namespace,deployment)(kube_deployment_metadata_generation{namespace=~\"studio-alerts-.+\"}))[3m:1m] offset 1m) > 0)",
+                    "legendFormat": "",
+                    "refId": "Anno",
+                    "interval": "1m"
+                }
+            }
+        ]
+    },
+    "time": {
+        "from": "now-6h",
+        "to": "now"
+    },
+    "timezone": "Europe/Paris"
+}

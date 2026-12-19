@@ -1,4 +1,5 @@
-import { tracedFetch } from '@jterrazz/telemetry';
+import { traceHttpClient } from '@jterrazz/telemetry';
+import type { tracedFetch } from '@jterrazz/telemetry';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
@@ -69,7 +70,10 @@ export interface Transport {
 }
 
 const WEB_TRANSPORT: Transport = {
-    fetch: tracedFetch,
+    fetch: async (url, init) => {
+        const request = new Request(url, init);
+        return await traceHttpClient(request.method, async () => await fetch(request));
+    },
     wait: async (milliseconds, signal) => {
         await delay(milliseconds, undefined, { signal });
     },
