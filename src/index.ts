@@ -1,3 +1,4 @@
+import '@jterrazz/telemetry/register';
 import { once } from 'node:events';
 
 import { compose } from './composition/compose.js';

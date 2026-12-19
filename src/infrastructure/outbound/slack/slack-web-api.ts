@@ -1,3 +1,4 @@
+import { tracedFetch } from '@jterrazz/telemetry';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
@@ -24,19 +25,17 @@ const DEFAULT_RETRY_AFTER_SECONDS = 1;
 // value: well under Grafana's 30 s webhook timeout, so a hung call fails the alert rather than the notification.
 const REQUEST_TIMEOUT_MS = 10_000;
 
-// value: one more attempt, half a second later: a lookup the resolver dropped answers by then, and two
-// attempts of a call that never connects (musl gives up a lookup after 5 s) stay inside Grafana's 30 s.
+// value: one retry after a transient lookup failure within Grafana's 30 second budget.
 const RETRY_DELAY_MS = 500;
 
-// outside: undici rejects fetch with TypeError('fetch failed'), its cause naming the system or undici
-// code; these are failures to resolve or to connect, so Slack never received the request.
+// outside: Bun puts the system code on the fetch error. Only retry a post when the
+// connection could not have reached Slack.
 const UNSENT_CODES = new Set([
     'EAI_AGAIN',
     'ECONNREFUSED',
     'EHOSTUNREACH',
     'ENETUNREACH',
     'ENOTFOUND',
-    'UND_ERR_CONNECT_TIMEOUT',
 ]);
 
 // invariant: sent twice, these leave Slack as sent once: a read, and an edit that replaces the whole
@@ -65,12 +64,12 @@ const historySchema = z.object({
 
 /** What the adapter reaches the network with: `fetch`, and the wait a rate limit asks for. */
 export interface Transport {
-    fetch: typeof fetch;
+    fetch: typeof tracedFetch;
     wait: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
 }
 
-const NODE_TRANSPORT: Transport = {
-    fetch: async (input, init) => await fetch(input, init),
+const WEB_TRANSPORT: Transport = {
+    fetch: tracedFetch,
     wait: async (milliseconds, signal) => {
         await delay(milliseconds, undefined, { signal });
     },
@@ -90,7 +89,7 @@ export class SlackWebApi implements SlackPort {
     constructor(botToken: string, transport?: Transport, budget = new AbortController().signal) {
         this.budget = budget;
         this.botToken = botToken;
-        this.transport = transport ?? NODE_TRANSPORT;
+        this.transport = transport ?? WEB_TRANSPORT;
     }
 
     async authenticate(): Promise<void> {
@@ -197,13 +196,11 @@ export class SlackWebApi implements SlackPort {
     }
 }
 
-// outside: undici's TypeError carries the code on its cause; a timeout is a DOMException by name.
 function codeOf(error: unknown): string {
-    const { cause, name } = error instanceof Error ? error : new Error(String(error));
-    const code: unknown =
-        typeof cause === 'object' && cause !== null ? Reflect.get(cause, 'code') : undefined;
-
-    return typeof code === 'string' ? code : name;
+    if (!(error instanceof Error)) {
+        return 'Error';
+    }
+    return 'code' in error && typeof error.code === 'string' ? error.code : error.name;
 }
 
 function unanswered(method: string, error: unknown): SlackError {

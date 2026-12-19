@@ -1,6 +1,3 @@
-import { context } from '@opentelemetry/api';
-import { suppressTracing } from '@opentelemetry/core';
-
 import type { SlackChannels } from '../../../application/ports/inbound/configuration.port.js';
 import type { SlackPort } from '../../../application/ports/outbound/slack.port.js';
 
@@ -9,7 +6,7 @@ export async function heartbeat(
     url: string,
     slack: SlackPort,
     channels: SlackChannels,
-    send = fetch,
+    send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<boolean> {
     const signal = AbortSignal.timeout(20_000);
     const client = slack.forBatch(signal);
@@ -21,10 +18,7 @@ export async function heartbeat(
                 cursor: undefined,
             });
         }
-        const response = await context.with(
-            suppressTracing(context.active()),
-            async () => await send(url, { redirect: 'error', signal }),
-        );
+        const response = await send(url, { redirect: 'error', signal });
         return response.ok;
     } catch {
         return false;

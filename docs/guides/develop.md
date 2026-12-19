@@ -4,26 +4,26 @@ How a change is made to the relay: the toolchain, the loop, the gate every chang
 
 ## The toolchain
 
-Node 24 (`.nvmrc`, `engines.node`), npm, ES modules; every relative import carries its `.js` extension. Two `@jterrazz` devDependencies carry the toolchain, and nothing else is configured directly:
+Bun 1.5.0 installs the dependencies and compiles the service. Node 24 runs Vitest and the quality tools. Every relative import carries its `.js` extension. Two `@jterrazz` devDependencies carry the toolchain, and nothing else is configured directly:
 
-- **`@jterrazz/typescript`**: the build, tsc, oxlint, oxfmt, knip, the docs and names gates and mutation testing, behind `typescript build`, `check`, `fix` and `mutation`.
+- **`@jterrazz/typescript`**: tsc, oxlint, oxfmt, knip, the docs and names gates and mutation testing, behind `typescript check`, `fix` and `mutation`.
 - **`@jterrazz/test`**: the spec framework and its vitest projects, described in [Test](test.md).
 
-`studio.config.ts` declares an `api` on `node`, the `test()` preset, and the hexagonal layer map. `tsconfig.json`, `oxlint.config.ts`, `oxfmt.config.ts` and `vitest.config.ts` are derived from it: `typescript fix` writes them, `typescript check` refuses one that says anything else. The runtime dependencies are four: `hono` and `@hono/node-server` for the server, `zod` for the webhook and the environment, `@jterrazz/telemetry` for the logger and the OTLP export.
+`studio.config.ts` declares an `api` on `bun`, the `test()` preset, and the hexagonal layer map. `tsconfig.json`, `oxlint.config.ts`, `oxfmt.config.ts` and `vitest.config.ts` are derived from it: `typescript fix` writes them, `typescript check` refuses one that says anything else. The runtime dependencies are four: `hono` and `@hono/node-server` for the server, `zod` for the webhook and the environment, `@jterrazz/telemetry` for the logger and the OTLP export.
 
 ## The loop
 
 ```bash
-make install    # npm ci
-npm run dev     # typescript dev, with SLACK_BOT_TOKEN and SLACK_CHANNEL_ID (both severities) in the environment
-make build      # typescript build: dist/index.js
+make install    # bun install --frozen-lockfile
+bun run dev     # Bun watch mode, with SLACK_BOT_TOKEN and SLACK_CHANNEL_ID (both severities) in the environment
+make build      # compile src/index.ts into dist/server
 make lint       # typescript check, the gate below
 make fix        # typescript fix: formats, sorts, applies the safe fixes
 make test       # typescript test: the module tests and the api specs
 make check      # lint, test, mutation: the whole verdict
 ```
 
-`npm run dev` posts to a real Slack channel: point `SLACK_CHANNEL_ID` at a test channel and invite the bot there; both severities fall back to it. A notification can be sent by hand with `curl -X POST localhost:8080/grafana -H 'content-type: application/json' -d @specs/api/grafana/create/__requests__/firing.json`.
+`bun run dev` posts to a real Slack channel: point `SLACK_CHANNEL_ID` at a test channel and invite the bot there; both severities fall back to it. A notification can be sent by hand with `curl -X POST localhost:8080/grafana -H 'content-type: application/json' -d @specs/api/grafana/create/__requests__/firing.json`.
 
 ## The gate
 

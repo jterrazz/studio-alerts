@@ -9,7 +9,7 @@ How a change reaches the cluster. There is no version to cut: the relay ships as
 ## What a merge runs
 
 1. **The gate.** `.github/workflows/check.yaml` runs the shared `studio-actions` check workflow on every pull request into `main`: the [Develop](develop.md) loop for code changes.
-2. **The image.** `.github/workflows/deploy.yaml` runs `studio-actions`' `deploy` workflow on a push to `main` outside those documentation paths: it checks the tree while it builds `studio-alerts` from the `Dockerfile` (`npm ci`, `npm run build`, then the production dependencies alone, on `node:24-alpine`, as a non-root user) and pushes it to the platform registry.
+2. **The image.** Bun 1.5.0 compiles the service ahead of time. The distroless image contains the trimmed executable. The shared scan includes the dependencies in `bun.lock`.
 3. **The rollout.** The same workflow deploys `.infrastructure/manifest.yaml` through the platform's manifest chart, as the repository's GitHub OIDC identity: namespace `studio-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from the app's Infisical folder (env `prod`; `/applications/studio-alerts`, a path the chart derives from the app's name and the manifest never writes), the `telemetry` capability and the internet it `consumes`, and a NetworkPolicy that admits Grafana's pods alone (`exposes … to: [grafana]`). The manifest's `environments.prod.deploy: push` is what deploys it; a `v*` tag runs nothing. The workflow renders the manifest with the chart before it builds anything, and the pull request's check does too, so a manifest the chart refuses never reaches the cluster.
 
 ## The URL Grafana calls
@@ -28,7 +28,7 @@ The manifest's `health.checks` are what the platform's prober asserts, beside th
 
 ## What the process does at startup
 
-The image runs `node --enable-source-maps --import @jterrazz/telemetry/register dist/index.js`, node as PID 1 so SIGTERM reaches it: the register import starts the OpenTelemetry SDK when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, the environment is read (a missing Slack variable exits 1 before the port opens), the server listens, and SIGTERM closes it. The image's own health check calls `GET /health`.
+The executable runs as PID 1 and closes the listener on SIGTERM. It imports `@jterrazz/telemetry/register` before the app. The HTTP listener and Slack calls create explicit spans. The heartbeat uses plain fetch to keep the private URL out of telemetry. The platform probes `GET /health`.
 
 ## Related
 

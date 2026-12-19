@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import type { SlackAttachment } from '../../../../application/ports/outbound/slack.port.js';
 import { SlackError } from '../slack-error.js';
@@ -46,9 +46,8 @@ const limited = (retryAfter?: string): Response =>
         status: 429,
     });
 
-// outside: what undici's fetch rejects with when no answer came: the system or undici code on its cause.
-const unanswered = (code: string): Error =>
-    new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
+// outside: Bun puts the system code on the fetch error itself.
+const unanswered = (code: string): Error => Object.assign(new TypeError('fetch failed'), { code });
 
 const timedOut = (): Error =>
     new DOMException('The operation was aborted due to timeout', 'TimeoutError');
@@ -279,7 +278,7 @@ describe('SlackWebApi', () => {
         expect(sent).toHaveLength(2);
     });
 
-    test('a call with no answer rejects with a SlackError naming the method and the code, the error undici threw as its cause', async () => {
+    test('a call with no answer rejects with a SlackError naming the method and the code, the error Bun threw as its cause', async () => {
         // Given - a lookup dropped twice
         const lookup = unanswered('EAI_AGAIN');
         const { slack } = slackAnswering(lookup, lookup);
@@ -288,7 +287,7 @@ describe('SlackWebApi', () => {
             .post('C0ALERTS', { text: 'hi' })
             .catch((error: unknown) => error);
 
-        // Then - the message an operator reads in the log, and undici's error kept beneath it
+        // Then - the message an operator reads in the log, and Bun's error kept beneath it
         expect(
             failure instanceof Error ? [failure.name, failure.message, failure.cause] : failure,
         ).toStrictEqual([
@@ -296,6 +295,18 @@ describe('SlackWebApi', () => {
             'Slack chat.postMessage failed: no answer (EAI_AGAIN)',
             lookup,
         ]);
+    });
+
+    test('an unknown transport rejection never retries a post', async () => {
+        // Given - the transport rejects without an error or a system code
+        const send = vi.fn<Transport['fetch']>().mockRejectedValue(null);
+        const slack = new SlackWebApi('unused', { fetch: send, wait: vi.fn<Transport['wait']>() });
+
+        // Then - the rejection gives no evidence that the first post was safe to repeat
+        await expect(slack.post('C0ALERTS', { text: 'hi' })).rejects.toThrow(
+            new SlackError('chat.postMessage', 'no answer (Error)'),
+        );
+        expect(send).toHaveBeenCalledOnce();
     });
 
     test('a post that may have reached Slack is never sent twice', async () => {

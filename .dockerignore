@@ -1,8 +1,6 @@
-node_modules
-dist
-.artifacts
-.git
-.github
-.infrastructure
-*.md
-.env*
+*
+!package.json
+!bun.lock
+!tsconfig.json
+!studio.config.ts
+!src/
