@@ -1,57 +1,66 @@
 # Release
 
-Check keeps its pull request status for changes confined to the manual or
-root Markdown. It stops after reading the diff and the merge skips Deploy.
-Delivery files alone skip mutation.
+Merge into `main`, and the new version is running a few minutes later. There is no number to choose and
+no tag to push.
 
-How a change reaches the cluster. There is no version to cut: the relay ships as a Docker image, and merging into `main` is the release.
+## What a merge does
 
-## What a merge runs
+1. **Your pull request was checked first**: the build, `make lint`, `make test` and mutation testing. The
+   `.infrastructure/manifest.yaml` was tried too, so a mistake there shows before the merge.
+2. **Merge.** The workflow Deploy checks the commit again, and compiles the service with Bun 1.5.0. The
+   image holds one executable and no shell.
+3. **The image is scanned and signed**, then rolled out. If the new version does not start, the previous
+   one comes back.
+4. **Open the run** in the Actions tab. It ends on:
 
-1. **The gate.** `.github/workflows/check.yaml` runs the shared `studio-actions` check workflow on every pull request into `main`: the [Develop](develop.md) loop for code changes.
-2. **The image.** Bun 1.5.0 compiles the service ahead of time. The distroless image contains the trimmed executable. The shared scan includes the dependencies in `bun.lock`.
-3. **The rollout.** The same workflow deploys `.infrastructure/manifest.yaml` through the platform's manifest chart, as the repository's GitHub OIDC identity: namespace `studio-alerts-prod`, port 8080, 10m CPU and 48Mi requested (128Mi limit), the three probes on `/health`, the bot token and the two severity channels synced from the app's Infisical folder (env `prod`; `/applications/studio-alerts`, a path the chart derives from the app's name and the manifest never writes), the `telemetry` capability and the internet it `consumes`, and a NetworkPolicy that admits Grafana's pods alone (`exposes … to: [grafana]`). The manifest's `environments.prod.deploy: push` is what deploys it; a `v*` tag runs nothing. The workflow renders the manifest with the chart before it builds anything, and the pull request's check does too, so a manifest the chart refuses never reaches the cluster.
+    ```text
+    Verified deployments: 1
+    ```
 
-## The URL Grafana calls
+A change that touches only `docs/` or a Markdown file at the root does not deploy. Every Sunday the
+service is rebuilt all the same, to receive the fixes of its base image.
 
-The relay has no ingress. The chart's Service is `ClusterIP` on the pod's own port, 8080, so Grafana's webhook contact point calls:
+These steps are shared by every app. [Follow one commit through
+them](https://github.com/jterrazz/studio-actions/blob/main/docs/concepts/architecture.md).
 
-```text
-http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
-```
+## Check that alerts still arrive
 
-One number everywhere: the Service, the NetworkPolicy that admits Grafana and Grafana's own egress rule, in the infrastructure repository, all say 8080. The relay contact points and notification policy are the infrastructure repository's ([ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
+A service that answers is not proof that messages arrive. Look at two things:
 
-## What the platform watches
+- **Its health checks.** `relay-answers` calls `/health` each minute. `deliveries-succeed` fails if an alert
+  did not reach Slack in the last 15 minutes.
+- **The outside monitor.** It hears from the relay only when
+  [the whole chain works](../concepts/architecture.md#who-watches-the-watcher).
 
-The manifest's `health.checks` are what the platform's prober asserts, beside the kubelet's probes: `relay-answers` (`GET /health` through the Service) and `deliveries-succeed`, which fails when an alert did not reach Slack in the last 15 minutes. The second reads `studio_alerts_deliveries_total{outcome="failed"}`, the counter the relay increments once per alert of a notification, `ok` or `failed`, exported over OTLP like its logs and traces. A stopped relay cannot report its own outage. Verify the external heartbeat independently.
+## If it goes wrong
 
-## What the process does at startup
+| You see                                              | It means                                          | Do this                                                   |
+| ---------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------- |
+| The container never starts                           | A secret named in the manifest is not in the vault | Have the maintainer add it, then deploy again             |
+| `Invalid environment: …` in the logs                 | A variable is missing or malformed                | Read [Configuration](../reference/configuration.md)       |
+| `not_in_channel`                                     | The bot was removed from a channel                | Invite it again                                           |
+| `Slack chat.postMessage failed: no answer (EAI_AGAIN)` | The name `slack.com` could not be found         | Check the network. Grafana may send the alert again       |
+| Slack says that Deploy failed on `main`              | The run stopped on the way                        | Open the link: the red step says if the new version is live |
 
-The executable runs as PID 1 and closes the listener on SIGTERM. It imports `@jterrazz/telemetry/register` before the app. The HTTP listener and Slack calls create explicit spans. The heartbeat uses plain fetch to keep the private URL out of telemetry. The platform probes `GET /health`.
+To go back, revert the commit and merge. The same steps run again.
 
-## Related
+## What it runs with
 
-- [Configuration](../reference/configuration.md): the environment the deployed process reads.
-- [HTTP API](../reference/http-api.md): what Grafana reads in each status code.
+One container on port 8080, with 48 MiB of memory reserved and 128 MiB at most. Its disk is read-only. Only
+Grafana may call it, and it may call only Slack, its monitor and the telemetry collector. On a stop signal,
+it closes its port and lets the requests in progress finish.
 
-## Updating shared actions
+Grafana calls `/grafana` on the service `studio-alerts`, port 8080, from inside the cluster. The port is
+written in three places that must agree: this manifest, the rule that admits Grafana, and Grafana's own
+contact point. The last two are in
+[studio-infrastructure](https://github.com/jterrazz/studio-infrastructure).
 
-Keep every studio-actions reference at the same full commit SHA. Check the
-shared Self-test before moving the pins together. Verify the build, scan
-and rollout digests in the Deploy summary after the merge.
+## Update the shared pipeline
 
-## Release evidence
+The three files in `.github/workflows/` name one full commit of studio-actions. Move the three together, to a
+commit whose Self-test is green, then watch the next Deploy to its end.
 
-The platform assigns the namespace and RoleBinding before the first release.
-The pinned manifest chart runs the application with a read-only root. Use the bounded `/tmp`
-mount for scratch files and declared volumes for persistent data.
+## Next
 
-Scan signs the digest, commit and hashes of the CycloneDX inventory and
-BuildKit provenance with Cosign. Deploy verifies that statement before Helm
-runs. The workflow retains the proof artifact for 30 days.
-
-Verify records a successful digest per environment. Pruning keeps the
-two most recent verified runs and live revisions across environments.
-Warn covers failed Deploy runs from main. A release triggered directly
-by a tag needs a separate check of its run and production digest.
+- [Configuration](../reference/configuration.md) lists what the running service reads.
+- [HTTP API](../reference/http-api.md) says what each answer means to Grafana.

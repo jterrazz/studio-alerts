@@ -1,28 +1,26 @@
-# The manual
+# Documentation map
 
-Everything written about the relay lives here, cut by what the reader came to do. `README.md` at the root says what it is; `CLAUDE.md` routes an agent into this map; neither restates a page.
+Every page of the manual, by what you came to do.
 
-## Guides
+## Do something
 
-| Page                         | For                                                                        |
-| ---------------------------- | -------------------------------------------------------------------------- |
-| [Develop](guides/develop.md) | The toolchain, the loop, the gate a change passes, where a new file goes   |
-| [Test](guides/test.md)       | The module tests, the api specs, the Slack fake, what mutation measures    |
-| [Release](guides/release.md) | How a merge into `main` becomes the running pod, and the URL Grafana calls |
+- [Develop](guides/develop.md): run it on your machine, send it an alert, and find the file to
+  change.
+- [Test](guides/test.md): what the tests prove, and what only production can.
+- [Release](guides/release.md): how a merge reaches the cluster, and how to check that it did.
 
-## Concepts
+## Understand
 
-| Page                                     | For                                                                                      |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [Architecture](concepts/architecture.md) | Why the relay exists, the incident and its lookup, the message, the failures, the layers |
+- [Architecture](concepts/architecture.md): one incident from start to end, and what happens when
+  Slack is down.
 
-## Reference
+## Look up
 
-| Page                                        | For                                                     |
-| ------------------------------------------- | ------------------------------------------------------- |
-| [Configuration](reference/configuration.md) | The environment variables, the Slack app, the secrets   |
-| [HTTP API](reference/http-api.md)           | The two routes, and what each status code tells Grafana |
+- [The message](reference/message.md): every part of it, and the Grafana label it comes from.
+- [Configuration](reference/configuration.md): the variables, and the Slack app's rights.
+- [HTTP API](reference/http-api.md): the two routes, and what each answer tells Grafana.
 
 ## Decisions
 
-The decision that created the relay is ADR-028 of the infrastructure repository, linked from [Architecture](concepts/architecture.md#why-it-exists): it fixes what each element of a message is for, and leaves the format to this repository.
+The choice to have this service was made in the infrastructure repository:
+[An alert is one Slack message that resolves in place](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md).

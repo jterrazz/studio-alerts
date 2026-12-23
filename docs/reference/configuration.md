@@ -1,50 +1,56 @@
 # Configuration
 
-The relay reads its environment once, at start, in `src/infrastructure/inbound/configuration/environment-configuration.ts`, and refuses to start when a required variable is missing or malformed, naming each: a relay that cannot post fails at its deploy, never on the first alert it would have lost.
+The variables the relay reads when it starts, and the rights its Slack app needs. A missing one stops
+the start and is named in the error, so you find out at the deploy and not at the first alert.
 
-## Environment variables
+## Variables
 
-| Variable                 | Required     | Default | What it is                                                                |
-| ------------------------ | ------------ | ------- | ------------------------------------------------------------------------- |
-| `SLACK_BOT_TOKEN`        | yes          |         | The Slack app's bot token; must start with `xoxb-`                        |
-| `SLACK_CHANNEL_CRITICAL` | see below    |         | The channel of critical incidents (`C0...`, an id, not a name)            |
-| `SLACK_CHANNEL_WARNING`  | see below    |         | The channel of warnings, and of any severity other than `critical`        |
-| `SLACK_CHANNEL_ID`       | see below    |         | The fallback of both: the one channel of a local or dev run               |
-| `HEARTBEAT_URL`          | when enabled |         | The private URL of the **Alerting** heartbeat in Better Stack             |
-| `PORT`                   | no           | `8080`  | The HTTP port; the platform's chart injects it from the workload's `port` |
-| `LOG_LEVEL`              | no           | `info`  | `debug`, `info`, `warn`, `error` or `silent`                              |
+| Variable                      | Default | What it does                                                                          |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `SLACK_BOT_TOKEN`             | required | The bot's token. It starts with `xoxb-`                                              |
+| `SLACK_CHANNEL_CRITICAL`      | `SLACK_CHANNEL_ID` | Where critical alerts go. An id such as `C0…`, not a name                  |
+| `SLACK_CHANNEL_WARNING`       | `SLACK_CHANNEL_ID` | Where everything else goes                                                 |
+| `SLACK_CHANNEL_ID`            | empty   | One channel for both, handy on your machine                                           |
+| `HEARTBEAT_URL`               | empty   | The `https` address to call when [the chain works](../concepts/architecture.md#who-watches-the-watcher). Treat it as a secret |
+| `PORT`                        | `8080`  | The HTTP port                                                                         |
+| `LOG_LEVEL`                   | `info`  | `debug`, `info`, `warn`, `error` or `silent`                                          |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty   | Where to send logs, traces and metrics. Without it, logs go to the terminal only      |
 
-`OTEL_EXPORTER_OTLP_ENDPOINT`, injected by the platform's chart because the manifest `consumes: [telemetry]`, turns on the OTLP export of logs, traces and metrics that `@jterrazz/telemetry/register` loads; without it the relay logs to stdout only and counts nothing. Its one metric of its own is `studio_alerts.deliveries`, a counter by `outcome` (`ok`, `failed`), one increment per alert of a notification.
+Each kind of alert must end up with a channel. With none, the start fails:
 
-## One channel per severity
+```text
+Invalid environment:
+SLACK_CHANNEL_WARNING: unset, and no
+SLACK_CHANNEL_ID to fall back to
+```
 
-Each severity's channel is its own variable, else `SLACK_CHANNEL_ID`; an empty value counts as unset. The start fails, naming the variable, when a severity ends up with no channel. In the cluster both severity variables are set and `SLACK_CHANNEL_ID` is not: the fallback is for a run with one test channel. Why two channels at all is [Architecture § One channel per severity](../concepts/architecture.md#one-channel-per-severity).
+In production, the platform reads the token, the two channels and `HEARTBEAT_URL` from its vault. All
+four must exist there before a deploy, or the container never starts.
 
 ## The Slack app
 
-The **Studio** Slack app has a bot user, installed in the workspace and invited to both channels. Its bot token scopes:
+Create an app with a bot, install it in your workspace, and invite the bot to each channel.
 
-| Scope              | For                                                              |
-| ------------------ | ---------------------------------------------------------------- |
-| `chat:write`       | `chat.postMessage` and `chat.update`                             |
-| `channels:history` | `conversations.history` on a public channel, the incident lookup |
-| `groups:history`   | the same, when the channel is private                            |
+| Right              | What it allows                                      |
+| ------------------ | --------------------------------------------------- |
+| `chat:write`       | Post a message, and edit it                         |
+| `channels:history` | Read a public channel, to find an open incident     |
+| `groups:history`   | The same in a private channel                       |
 
-A bot can only edit the messages it posted, and only reads a channel it is a member of: a token of another app, or a bot missing from either channel, fails every alert (`not_in_channel`, `channel_not_found`), and Grafana sees a 502.
+A bot edits only its own messages, and reads only the channels it is in. If you see `not_in_channel` or
+`channel_not_found` in the logs, invite it. If you change the app, open incidents cannot be edited any
+more.
 
-## Secrets
+## Metrics
 
-The production manifest reads `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` from Infisical, project `studio-infrastructure`, environment `prod`, path `/applications/studio-alerts`. Each declared key is required at startup. CI uses the **Studio** incoming webhook on `#alerts-warning` independently.
+One is its own: `studio_alerts_deliveries_total`, with `outcome` set to `ok` or `failed`. It goes up by
+one for each message the relay had to deliver.
 
-## Related
+## The outside signal
 
-- [Architecture](../concepts/architecture.md): what the relay does with the token.
-- [Release](../guides/release.md): the deployment that injects these.
+When the always-firing alert arrives, the relay logs `Alerting heartbeat` with `accepted`:
 
-## Alerting heartbeat
-
-Production requires `HEARTBEAT_URL` in the relay folder. The `Alerting heartbeat` log records only the outcome. `accepted: true` means Better Stack returned HTTP 2xx. A refusal or a failed Slack check records `false`.
-Only the dedicated Grafana receiver on `/grafana` can renew it. A single
-firing watchdog needs a true threshold and a sample less than two minutes
-old. An invalid beat returns 400. Missing configuration, a Slack refusal
-and an unavailable receiver return 502. No heartbeat request follows redirects.
+| `accepted` | It means                                                                     |
+| ---------- | ---------------------------------------------------------------------------- |
+| `true`     | Slack answered for both channels, and the monitor replied with a 2xx         |
+| `false`    | One of the two refused, or the 20 seconds ran out                            |

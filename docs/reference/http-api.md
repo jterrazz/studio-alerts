@@ -1,24 +1,45 @@
 # HTTP API
 
-Two routes, both served in-cluster only: no IngressRoute exists, and the NetworkPolicy admits Grafana's namespace alone.
+Two routes. Neither is public, and in production only Grafana may call them: that network rule is the
+only authentication there is.
 
-| Route           | Answers                                                                       |
-| --------------- | ----------------------------------------------------------------------------- |
-| `GET /health`   | `200 ok`, whenever the process serves; the three probes and the image's check |
-| `POST /grafana` | Grafana's webhook contact point, payload version `1`                          |
+| Route           | What it does                                                |
+| --------------- | ----------------------------------------------------------- |
+| `GET /health`   | Answers `ok` as long as the process runs. Never asks Slack  |
+| `POST /grafana` | Receives a Grafana webhook notification                     |
 
 ## `POST /grafana`
 
-The body is Grafana's unified alerting webhook notification. The relay reads `alerts[]` and, of each alert, `status`, `labels`, `annotations`, `startsAt`, `endsAt`, `fingerprint`, `panelURL`, `dashboardURL` and `silenceURL`; every other field is tolerated and ignored, since Grafana adds fields across releases.
+Send what Grafana's webhook contact point sends.
+[`firing.json`](../../specs/api/grafana/create/__requests__/firing.json) is a full example. For each
+entry of `alerts`, the relay reads:
 
-| Status | Body                             | Grafana                                                                       |
-| ------ | -------------------------------- | ----------------------------------------------------------------------------- |
-| `200`  | `{"relayed": n}`                 | done                                                                          |
-| `400`  | `{"error": "not a Grafana ..."}` | the body is not a notification (not JSON, or an alert misses a field)         |
-| `502`  | `{"failed": f, "relayed": r}`    | Slack failed for `f` alerts; Grafana can resend the group at a later interval |
+| Field                                      | Needed | Used for                                       |
+| ------------------------------------------ | ------ | ---------------------------------------------- |
+| `status`                                   | yes    | `firing` or `resolved`                         |
+| `fingerprint`, `startsAt`                  | yes    | Knowing which incident this is                 |
+| `endsAt`                                   | yes    | How long it lasted                             |
+| `labels`, `annotations`                    | no     | [The text of the message](message.md)          |
+| `panelURL`, `dashboardURL`, `silenceURL`   | no     | The buttons                                    |
 
-The labels and annotations the message reads are the rule's contract with the relay: `grafana_folder` and `alertname` make the title, `severity` (`critical`, else warning) the colour and the ping, `deployment_environment` or a `<app>-prod`/`<app>-staging` `namespace` the environment, `__alert_rule_uid__` the context line; `summary`, `value` and `runbook_url` fill the impact, the value and the runbook button. What each is for is [Architecture § The message](../concepts/architecture.md#the-message).
+Any other field is ignored, because Grafana adds some with each version. If `truncatedAlerts` is not
+zero, the notification is refused: an alert would be missing from it.
 
-## Related
+### What it answers
 
-- [Release](../guides/release.md): the in-cluster URL Grafana calls.
+| Status | Body                                            | It means                                                   |
+| ------ | ----------------------------------------------- | ---------------------------------------------------------- |
+| `200`  | `{"relayed": 2}`                                | Every message reached Slack                                |
+| `400`  | `{"error": "not a Grafana webhook notification"}` | The body is not JSON, or a needed field is missing         |
+| `502`  | `{"failed": 1, "relayed": 1}`                   | Slack did not take one. Grafana may send it again later    |
+
+### The signal to the outside monitor
+
+A notification whose `receiver` is `studio-alerts-heartbeat` posts nothing in Slack. It asks the relay to
+[prove the chain](../concepts/architecture.md#who-watches-the-watcher).
+
+| Status | Body                                 | It means                                                          |
+| ------ | ------------------------------------ | ----------------------------------------------------------------- |
+| `200`  | `{"relayed": 1}`                     | The monitor was told that all is well                             |
+| `400`  | `{"error": "invalid heartbeat"}`     | Not the expected alert, or its sample is two minutes old or more  |
+| `502`  | `{"error": "heartbeat unavailable"}` | `HEARTBEAT_URL` is not set, or Slack or the monitor refused       |
