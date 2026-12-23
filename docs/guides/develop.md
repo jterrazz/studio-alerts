@@ -1,52 +1,96 @@
 # Develop
 
-How a change is made to the relay: the toolchain, the loop, the gate every change passes, and which files a change opens.
+Run the relay on your machine, watch an incident open and close in a channel of your own, then find
+the file to change.
 
-## The toolchain
+## Before you start
 
-Bun 1.5.0 installs the dependencies and compiles the service. Node 24 runs Vitest and the quality tools. Every relative import carries its `.js` extension. Two `@jterrazz` devDependencies carry the toolchain, and nothing else is configured directly:
+- [Bun](https://bun.sh) 1.5.0 installs, runs and compiles the service. Node.js 24 runs the tests and
+  the quality tools.
+- A [Slack app](../reference/configuration.md#the-slack-app) whose bot is in a test channel. The relay
+  posts for real, so never use a channel people rely on.
 
-- **`@jterrazz/typescript`**: tsrs, Oxlint with tsrs-lint, Oxfmt, knip, the docs and names gates and mutation testing, behind `typescript check`, `fix` and `mutation`.
-- **`@jterrazz/test`**: the spec framework and its vitest projects, described in [Test](test.md).
+## Run it
 
-`studio.config.ts` declares an `api` on `bun`, the `test()` preset, and the hexagonal layer map. `tsconfig.json`, `oxlint.config.ts`, `oxfmt.config.ts` and `vitest.config.ts` are derived from it: `typescript fix` writes them, `typescript check` refuses one that says anything else. The runtime dependencies are four: `hono` and `@hono/node-server` for the server, `zod` for the webhook and the environment, `@jterrazz/telemetry` for the logger and the OTLP export.
+1. **Install, and start.**
 
-## The loop
+    ```sh
+    make install
+    export SLACK_BOT_TOKEN=xoxb-...
+    export SLACK_CHANNEL_ID=C0...
+    bun run dev
+    ```
 
-```bash
-make install    # bun install --frozen-lockfile
-bun run dev     # Bun watch mode, with SLACK_BOT_TOKEN and SLACK_CHANNEL_ID (both severities) in the environment
-make build      # compile src/index.ts into dist/server
-make lint       # typescript check, the gate below
-make fix        # typescript fix: formats, sorts, applies the safe fixes
-make test       # typescript test: the module tests and the api specs
-make check      # lint, test, mutation: the whole verdict
+    The service restarts each time you save a file.
+
+2. **Send it an alert**, from a second terminal:
+
+    ```sh
+    curl -X POST localhost:8080/grafana \
+      -H 'content-type: application/json' \
+      -d @specs/api/grafana/create/__requests__/firing.json
+    ```
+
+    It answers `{"relayed":1}`, and a red message appears. Send it again: the message is edited, not
+    posted twice.
+
+### See an incident end
+
+The same alert, now resolved at 9:25:
+
+```sh
+sed -e 's/"firing"/"resolved"/' \
+  -e 's/0001-01-01T00:00:00Z/2026-10-25T09:25:00Z/' \
+  specs/api/grafana/create/__requests__/firing.json |
+  curl -X POST localhost:8080/grafana \
+    -H 'content-type: application/json' -d @-
 ```
 
-`bun run dev` posts to a real Slack channel: point `SLACK_CHANNEL_ID` at a test channel and invite the bot there; both severities fall back to it. A notification can be sent by hand with `curl -X POST localhost:8080/grafana -H 'content-type: application/json' -d @specs/api/grafana/create/__requests__/firing.json`.
+The message turns green, _Lasted 1 h 25 min_, and gets a reply in its thread.
 
-## The gate
+## Find the file
 
-`make check` is what CI runs ([Release](release.md)). The debt is zero, and stays there: no `.studio/` ledger, so any new finding fails the gate, and a finding is fixed where it stands. The hexagonal map holds `domain/` to no other layer and `application/` to no infrastructure; `composition/` is the one layer that builds an adapter, and only `src/index.ts` and the api runner import it. Every comment opens with its kind (`invariant:`, `hazard:`, `outside:`, `value:`), and every build, test and mutation product lives under `.artifacts/`.
+| To change                         | Open                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| What a message says or looks like | `src/application/messages/alert-message.ts`                                             |
+| Its title, environment, duration  | `src/domain/alert/`                                                                     |
+| How several errors are grouped    | `src/domain/alert/notification.ts`                                                      |
+| When to post, edit or reply       | `src/application/use-cases/relay-alerts.use-case.ts`                                    |
+| A field read from Grafana         | `grafana-notification.ts` in `src/infrastructure/inbound/server/grafana/`, then `Alert` |
+| A call to Slack                   | `slack.port.ts`, `slack-web-api.ts`, and the false Slack in `specs/api/__setup__/`      |
+| A variable                        | `environment-configuration.ts`, then [Configuration](../reference/configuration.md)     |
 
-## Where a change goes
+The purpose of each part of a message was
+[decided in the infrastructure repository](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md).
+Its look is decided here. If you change it, change [The message](../reference/message.md) too.
 
-| Change                              | Files                                                                                                                 |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| What the message says or looks like | `src/application/messages/alert-message.ts`, and its module test; the derivations it reads are in `src/domain/alert/` |
-| When to post, edit or reply         | `src/application/use-cases/relay-alerts.use-case.ts`, and its module test on the Slack fake                           |
-| A field read from Grafana           | the zod schema in `src/infrastructure/inbound/server/grafana/grafana-notification.ts`, then the domain `Alert`        |
-| A Slack method                      | `SlackPort` in `src/application/ports/outbound/slack.port.ts`, `SlackWebApi`, and the fake in `specs/api/__setup__/`  |
-| An environment variable             | `environment-configuration.ts`, the `Configuration` port, and [Configuration](../reference/configuration.md)          |
+## Check your work
 
-A message format change is the relay's to make; what each element is for is fixed by ADR-028 in the infrastructure repository, and [Architecture](../concepts/architecture.md#the-message) moves with it.
+```sh
+make check
+```
 
-## Related
+It runs `make lint`, `make test`, then mutation testing, which breaks your code on purpose to see if a
+test notices. `make fix` repairs what can be repaired alone, and `make build` compiles the service into
+`dist/server`.
 
-- [Architecture](../concepts/architecture.md): the layers a change lands in.
-- [Test](test.md): what proves it.
-- [Release](release.md): what happens once it merges.
+A few rules you may meet, and why:
 
-## Traces
+- **There is no list of tolerated findings.** Each one is fixed where it stands, so a new one is always
+  yours.
+- **`src/domain/` imports nothing from the other layers**, and `src/application/` nothing from
+  `src/infrastructure/`. That is what lets a test replace Slack.
+- **A comment starts with its kind**: `invariant:`, `hazard:`, `outside:` or `value:`. You then know if you
+  are reading a rule, a danger, a fact about another tool or the reason for a number.
+- **The settings of the tools are generated** from `studio.config.ts`. Edit that file, then run `make fix`.
 
-Grafana requests carry the parent context. Slack and heartbeat calls have local client spans. Neither receives trace headers. The heartbeat address, request headers and payload stay out of telemetry. The health route bypasses tracing.
+## Keep the secrets out of the traces
+
+Each call to Slack and to the outside monitor is measured, but its address and headers are not recorded:
+one holds a token, the other is itself a secret. `GET /health` is not traced at all, since it would drown
+the rest.
+
+## Next
+
+- [Test](test.md) shows where to add yours.
+- [Release](release.md) says what happens once you merge.

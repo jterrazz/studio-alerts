@@ -1,100 +1,130 @@
-# Architecture
+# One incident, one message
 
-The relay is a small hexagonal application: a pure domain that reads an alert, an application layer that turns each alert into the one Slack message of its incident, and two adapters, Grafana's webhook in and the Slack Web API out. Everything is built in one place, `src/composition/compose.ts`: `compose(configuration, overrides)` calls each constructor with what the ones before it built and returns the app, whose disposal stops the server ([The composition root](https://github.com/jterrazz/package-typescript/blob/main/docs/concepts/the-composition-root.md)).
+An incident has a beginning and an end, so it deserves one message that lives as long as it
+does. Here is how one goes through the relay, and what happens when something breaks on the way.
 
-## Why it exists
+## From red to green
 
-Grafana 13's Slack contact point posts and never edits. A resolved alert arrives as a second message under the first, so a channel reads as a pile of red and green with no way to tell which incident is still open, and its default text writes bold as Markdown's `**`, which Slack's mrkdwn does not render. Making Grafana edit or thread was asked for and closed as not planned ([grafana/grafana#93047](https://github.com/grafana/grafana/issues/93047)); only Grafana IRM threads, a product of its own.
+At 8:00, `signews-api` slows down. Its event loop, the queue where a Node.js program handles its
+work, is blocked. Grafana notices and calls the relay.
 
-The relay takes Grafana's webhook contact point instead and speaks to Slack with a bot token, which can do what a webhook cannot: read the channel, edit a message, reply in a thread. The decision is the infrastructure repository's [ADR-028](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md).
+1. **The relay reads the alert.** The rule says `severity: critical`, so everything will happen in
+   the critical channel.
+2. **It looks for this incident in the channel**, and finds nothing. It posts a red message and pings
+   the people who are there.
+3. **Grafana calls again** later, because the problem is still there. This time the message exists.
+   The relay edits it with the latest value. Nobody is pinged again.
+4. **At 9:25 the problem ends.** The message turns green and says _Lasted 1 h 25 min_. A reply in its
+   thread gives the time, because Slack does not show when a message was edited.
 
-## The incident
+Grafana may send several alerts in one call. Each is handled on its own, so one that fails does not
+stop the others.
 
-An incident is an alert's `fingerprint` (Grafana's hash of its labels: one rule over one series) and its `startsAt`. The fingerprint alone is not enough: a series that fires, resolves and fires again keeps its fingerprint, and the second firing is a new incident with a new message. `startsAt` is kept as Grafana sends it, normalised to ISO text, so every notification of one incident names it identically.
+### What it does in each case
 
-## One channel per severity
+| The alert | Its message          | The relay                                                    |
+| --------- | -------------------- | ------------------------------------------------------------ |
+| Firing    | Not there            | Posts it                                                     |
+| Firing    | Red                  | Edits it with the new value, without a ping                  |
+| Resolved  | Red                  | Turns it green, then replies in its thread                   |
+| Resolved  | Green, reply missing | Posts the missing reply                                      |
+| Resolved  | Not there            | Posts a green message, so that the incident still has an end |
+| Either    | Green, reply posted  | Does nothing                                                 |
 
-A critical incident and a warning ask different things of a reader. A critical one pages: someone stops what they are doing, so its channel notifies on every message, on every device, at any hour. A warning is read during the day, between other work, and its channel is muted or set to badge only. Slack's notification settings are per channel, not per message, so the only way to give the two their own behaviour is to give them their own channel: `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING`, each falling back to `SLACK_CHANNEL_ID` for a local run with one test channel.
+## What makes two alerts the same incident
 
-The use case picks the channel from the alert's severity (`severityOf`: `critical`, else warning) and hands it to every Slack call for that alert: the lookup, the post, the edit and the thread reply all target it, so an incident's whole life is in one channel. A rule whose severity label changes mid-incident is looked up in the other channel and opens a second message there; a rule's severity is fixed when it is written, and this is accepted rather than searched for across both.
+Two facts together:
 
-## The lookup: the channel is the state
+- **The fingerprint**, Grafana's code for one rule on one thing being watched.
+- **The start time.** If `signews-api` slows down again at 14:00, the fingerprint is the same. The
+  start is not, so it is a new incident with a new message.
 
-The relay stores nothing. Every message it posts carries Slack message metadata, `{ event_type: "grafana_alert", event_payload: { fingerprint, starts_at, status } }`, and finding an incident's message is reading the channel back:
+## The channel is the memory
 
-1. `conversations.history` on the channel of the alert's severity, with `include_all_metadata=true`, `oldest` set to `startsAt` minus 60 seconds, 200 messages a page.
-2. The first message whose metadata names the same `fingerprint` and `starts_at` is the incident's.
-3. Following `next_cursor`, at most five pages. Past a thousand messages since the incident started, it is treated as unposted.
+The relay stores nothing. Each message it posts carries a mark, invisible to people, with the
+fingerprint, the start time and the state. To find a message, the relay reads the channel back:
 
-The minute before `startsAt` absorbs the drift between Grafana's clock and Slack's: the message cannot have been posted before the alert started, but the two stamps come from two machines. A restart, a redeploy or a second replica loses nothing, since there is nothing to lose.
+- **It starts one minute before the incident did.** Grafana and Slack have two clocks, and they do not
+  quite agree.
+- **It stops after a thousand messages**, five pages of 200. Beyond that, it treats the incident as
+  new. An alert channel with a thousand messages in one incident has a bigger problem.
 
-## What each notification does
+A restart, a new version or a second copy of the service loses nothing. There is nothing to lose.
 
-Grafana sends a notification per alert group, and each alert in it is relayed on its own:
+## Two channels, because two behaviours
 
-| The alert | Its message               | The relay                                                              |
-| --------- | ------------------------- | ---------------------------------------------------------------------- |
-| firing    | none                      | posts it (`chat.postMessage`), red or orange                           |
-| firing    | found                     | edits it (`chat.update`) with the fresh value; no new message, no ping |
-| resolved  | found, still firing       | edits it to green, then replies in its thread: when, after how long    |
-| resolved  | found, already resolved   | edits it again, and posts no second reply                              |
-| resolved  | none (relay down at fire) | posts the resolved form as a new message                               |
+A critical alert should wake someone. A warning can wait until after lunch. Slack sets notifications
+per channel, never per message, so each kind has its own channel. Mute one, let the other ring.
 
-The reply exists because an edit carries no timestamp of its own: the thread is where the channel records when the incident ended. It is not broadcast to the channel, which has already turned green. A resolution delivered twice (Grafana repeats, or retries a notification one of whose alerts failed) finds its message already resolved, and the thread keeps its one reply.
+An incident lives its whole life in one of them. If someone changes a rule's severity while its
+incident is open, the relay looks in the other channel and opens a second message. That is rare, and
+accepted.
 
-## The message
+## When Grafana itself cannot measure
 
-Slack shows a colour bar only on an attachment, so the message is `text` (what a notification and a client without blocks show) plus one attachment holding the colour and Block Kit blocks:
+If a data source goes down, every rule that reads it fails at once. That could be twenty messages for
+one cause. The relay sends one warning per source for each call, with the list of affected rules. A
+rule that finds no data gets a warning of its own.
 
-| Element                                        | Why it is there                                                                                            |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| colour bar, 🔴/🟠/🟢                           | open or resolved, and how bad, before a word is read; Slack's own red, yellow and green                    |
-| title `<app> · <problem>` and a severity badge | which app, and what is wrong with it; the rule's folder copy is stripped from its name, so it says it once |
-| `summary`                                      | the impact, the sentence a reader acts on                                                                  |
-| Environment, Since, Value                      | where, since when (in the reader's own time zone, through a Slack date token), and the number that fired   |
-| Open panel, Runbook, Silence                   | the next click: the panel (or its dashboard), what to do, how to quiet it                                  |
-| context `<folder> · rule <uid>`                | which rule to open in Grafana                                                                              |
-| `<!here>` on a critical first post             | wakes the channel once per critical incident; an edit never pings, a warning never does                    |
+Neither shows a value nor pings anyone: nothing was measured, so nothing is known to be critical.
+That warning takes its identity from the first alert still firing, so if the list changes, a second
+message can appear.
 
-The resolved form keeps the title, says how long the incident lasted between two dates, and keeps the panel and the runbook; a silence for an alert that no longer fires is no longer a next click. Text from labels and annotations is escaped (`&`, `<`, `>`), so an annotation cannot ping a channel or forge a link. A button is sent only for an absolute `https` URL: Slack refuses a whole message over one that is not, and a Grafana whose `root_url` is unset sends `http://localhost:3000` links.
+## When Slack does not answer
 
-## When Slack fails
+The relay tries again once, when it is safe:
 
-Every Slack call that fails (`ok: false`, an HTTP error, no answer, a second `429` in a row) fails the alert it was made for, logged with its fingerprint; the other alerts of the notification are still relayed. If any failed, the relay answers Grafana `502`. Grafana may send the group again at the next group interval, including a failed resolution. An incident that ends during the outage can disappear. The batch shares a 25 second deadline. Concurrent deliveries of one incident serialize within the process. A green edit stores `reply-pending` until the thread reply succeeds. A resend can finish the thread after a restart. A lost acknowledgement after a successful reply can duplicate that reply.
+- **Slack says "too fast"** (429). The relay waits as long as Slack asks, then tries again. It gives up
+  if Slack asks for more than 25 seconds.
+- **Nothing comes back**, after 10 seconds or because the connection failed. The relay tries again
+  half a second later, but never sends a _new_ message twice if Slack may have received it. Two
+  messages for one incident is the problem it was built to solve.
 
-Query errors produce a warning per source per batch. Missing data warns per rule. Neither inherits a threshold value or a critical mention. A mixed error batch stays open while any entry fires. The first active incident identifies the summary, so a change in membership can start a separate message. Truncated notifications are refused.
+If it still fails, Grafana receives a `502` and may send the alert again later. The reply in the
+thread survives this: the message stays marked `reply-pending` until the reply is posted, even through
+a restart.
 
-So the relay retries what it safely can, once:
+Two limits remain. An incident that both starts and ends while Slack is down can leave no trace. And
+if Slack accepts a reply but its answer is lost, the reply can appear twice.
 
-- **A `429`** is waited out once, for the seconds `Retry-After` names.
-- **A call that got no answer** (a timeout after ten seconds, a dropped lookup, a refused connection) is sent once more half a second later, when Slack cannot have received it (the name did not resolve, the connection never opened) or when sending it twice is harmless (`conversations.history`, `chat.update`). A `chat.postMessage` that may have reached Slack is not resent, since it would post the incident twice. Two attempts of a call that never connects stay inside Grafana's 30-second webhook timeout. The error names the code: `Slack chat.postMessage failed: no answer (EAI_AGAIN)`.
+The whole call must finish in 25 seconds, since Grafana stops listening after 30. Two calls about the
+same incident wait for each other, so they never post it twice.
 
-The health route never asks Slack: a restart would not bring Slack back, and would drop the notifications in flight.
+## Who watches the watcher
 
-Grafana sends every incident through the relay, including alerts about the relay. The external Alerting heartbeat detects a stalled delivery path when configured.
+Alerts about the relay go through the relay. If it is down, they stay with it.
 
-## Layers
+So Grafana holds one alert that always fires, only to prove the chain works. When it arrives, the relay
+checks that it is less than two minutes old, that Slack accepts its token, and that it can read both
+channels. Then it calls [Better
+Stack](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/reference/outside.md#better-stack), a monitor outside the cluster. No call for too long, and Better
+Stack warns the maintainer by its own means.
+
+This proves the path up to Slack's door. It does not prove that a new message was posted.
+
+A health check never asks about Slack either. Restarting the relay would not repair Slack, and would
+drop the alerts it is handling.
+
+## Where the code lives
 
 ```text
 src/
-├── domain/alert/                # the alert, its severity, title, environment, incident and duration
-├── application/
-│   ├── ports/inbound/           # the server and the configuration
-│   ├── ports/outbound/          # SlackPort: post, update, readHistory, each naming its channel
-│   ├── messages/                # Block Kit rendering of the firing, resolved and reply forms
-│   └── use-cases/               # RelayAlertsUseCase: pick the channel, look up, then post, edit or reply
-├── infrastructure/
-│   ├── inbound/server/          # Hono: /health, and /grafana with the webhook's zod schema
-│   ├── inbound/configuration/   # the environment, read once, fail fast
-│   └── outbound/slack/          # SlackWebApi: fetch, the bot token, ok:false, 429
-├── composition/compose.ts       # compose(): the app built by constructor calls
-└── index.ts                     # compose, serve, stop on SIGTERM
+├─ domain/          what an alert is
+├─ application/     what to do with it
+│  ├─ messages/     how it looks
+│  ├─ use-cases/    post, edit or reply
+│  └─ ports/        what it needs
+├─ infrastructure/  Grafana and Slack
+├─ composition/     puts it together
+└─ index.ts         starts and stops it
 ```
 
-The port speaks the relay's language (a message with an attachment and an incident mark, a page of posted messages); the adapter alone knows Slack's wire: the `attachments` array, the `metadata` envelope, the query string `conversations.history` takes.
+The middle knows nothing of Slack's format or Grafana's. That is what lets the tests replace Slack with
+one that lives in memory. All parts are assembled in one file, `src/composition/compose.ts`, as
+[the composition root](https://github.com/jterrazz/package-typescript/blob/main/docs/concepts/the-composition-root.md)
+explains.
 
-## Related
+## Next
 
-- [HTTP API](../reference/http-api.md): the routes and their status codes.
-- [Configuration](../reference/configuration.md): the Slack app and the environment.
-- [Release](../guides/release.md): how it is deployed, and the URL Grafana calls.
+- [The message](../reference/message.md) shows each part of it, and where its text comes from.
+- [Develop](../guides/develop.md) lets you watch an incident open and close in your own channel.
