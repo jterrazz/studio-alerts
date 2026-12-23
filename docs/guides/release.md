@@ -34,13 +34,13 @@ A service that answers is not proof that messages arrive. Look at two things:
 
 ## If it goes wrong
 
-| You see                                              | It means                                          | Do this                                                   |
-| ---------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------- |
-| The container never starts                           | A secret named in the manifest is not in the vault | Have the maintainer add it, then deploy again             |
-| `Invalid environment: …` in the logs                 | A variable is missing or malformed                | Read [Configuration](../reference/configuration.md)       |
-| `not_in_channel`                                     | The bot was removed from a channel                | Invite it again                                           |
-| `Slack chat.postMessage failed: no answer (EAI_AGAIN)` | The name `slack.com` could not be found         | Check the network. Grafana may send the alert again       |
-| Slack says that Deploy failed on `main`              | The run stopped on the way                        | Open the link: the red step says if the new version is live |
+| You see                                                | It means                                           | Do this                                                     |
+| ------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------- |
+| The container never starts                             | A secret named in the manifest is not in the vault | Have the maintainer add it, then deploy again               |
+| `Invalid environment: …` in the logs                   | A variable is missing or malformed                 | Read [Configuration](../reference/configuration.md)         |
+| `not_in_channel`                                       | The bot was removed from a channel                 | Invite it again                                             |
+| `Slack chat.postMessage failed: no answer (EAI_AGAIN)` | The name `slack.com` could not be found            | Check the network. Grafana may send the alert again         |
+| Slack says that Deploy failed on `main`                | The run stopped on the way                         | Open the link: the red step says if the new version is live |
 
 To go back, revert the commit and merge. The same steps run again.
 

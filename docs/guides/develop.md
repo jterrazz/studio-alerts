@@ -46,19 +46,19 @@ sed -e 's/"firing"/"resolved"/' \
     -H 'content-type: application/json' -d @-
 ```
 
-The message turns green, *Lasted 1 h 25 min*, and gets a reply in its thread.
+The message turns green, _Lasted 1 h 25 min_, and gets a reply in its thread.
 
 ## Find the file
 
-| To change                         | Open                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------ |
-| What a message says or looks like | `src/application/messages/alert-message.ts`                                                |
-| Its title, environment, duration  | `src/domain/alert/`                                                                        |
-| How several errors are grouped    | `src/domain/alert/notification.ts`                                                         |
-| When to post, edit or reply       | `src/application/use-cases/relay-alerts.use-case.ts`                                       |
-| A field read from Grafana         | `grafana-notification.ts` in `src/infrastructure/inbound/server/grafana/`, then `Alert`    |
-| A call to Slack                   | `slack.port.ts`, `slack-web-api.ts`, and the false Slack in `specs/api/__setup__/`         |
-| A variable                        | `environment-configuration.ts`, then [Configuration](../reference/configuration.md)        |
+| To change                         | Open                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| What a message says or looks like | `src/application/messages/alert-message.ts`                                             |
+| Its title, environment, duration  | `src/domain/alert/`                                                                     |
+| How several errors are grouped    | `src/domain/alert/notification.ts`                                                      |
+| When to post, edit or reply       | `src/application/use-cases/relay-alerts.use-case.ts`                                    |
+| A field read from Grafana         | `grafana-notification.ts` in `src/infrastructure/inbound/server/grafana/`, then `Alert` |
+| A call to Slack                   | `slack.port.ts`, `slack-web-api.ts`, and the false Slack in `specs/api/__setup__/`      |
+| A variable                        | `environment-configuration.ts`, then [Configuration](../reference/configuration.md)     |
 
 The purpose of each part of a message was
 [decided in the infrastructure repository](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md).

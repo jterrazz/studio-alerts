@@ -14,10 +14,10 @@ One file only:
 npx vitest --run specs/api/grafana/create/relay.spec.ts
 ```
 
-| Where                        | What it proves                                                                                       |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `src/**/__tests__/*.test.ts` | One piece alone: a title, a duration, the look of a message, one call to Slack                      |
-| `specs/api/**/*.spec.ts`     | A whole request, from what Grafana sends to what Slack receives and what Grafana gets back           |
+| Where                        | What it proves                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `src/**/__tests__/*.test.ts` | One piece alone: a title, a duration, the look of a message, one call to Slack             |
+| `specs/api/**/*.spec.ts`     | A whole request, from what Grafana sends to what Slack receives and what Grafana gets back |
 
 ## Write one
 
@@ -29,10 +29,7 @@ A test tells a story in comments, from what is given to what must follow. This o
 testSlack.reset();
 testSlack.refuses = 'post';
 
-const result = await api.post(
-    '/grafana',
-    file('./__requests__/firing.json'),
-);
+const result = await api.post('/grafana', file('./__requests__/firing.json'));
 
 // Then - 502, counting the alert that failed
 expect(result.response).toMatch(`
@@ -49,13 +46,13 @@ Each test prepares everything it needs, with no shared setup, so you can read it
 
 `TestSlack`, in `specs/api/__setup__/slack.adapter.ts`, behaves like a small workspace:
 
-| You write                        | It does                                                         |
-| -------------------------------- | --------------------------------------------------------------- |
-| `testSlack.reset()`              | Empties every channel                                           |
-| `testSlack.holds(channel, …)`    | Puts a message there, as if posted earlier                      |
-| `testSlack.refuses = 'post'`     | Refuses that call, as Slack does                                |
-| `testSlack.pageSize = 2`         | Returns the history two messages at a time                      |
-| `testSlack.calls`                | Lists what the relay asked, in order, and in which channel      |
+| You write                     | It does                                                    |
+| ----------------------------- | ---------------------------------------------------------- |
+| `testSlack.reset()`           | Empties every channel                                      |
+| `testSlack.holds(channel, …)` | Puts a message there, as if posted earlier                 |
+| `testSlack.refuses = 'post'`  | Refuses that call, as Slack does                           |
+| `testSlack.pageSize = 2`      | Returns the history two messages at a time                 |
+| `testSlack.calls`             | Lists what the relay asked, in order, and in which channel |
 
 For a ready-made alert, take one from `src/domain/alert/__tests__/alert.fixtures.ts`.
 

@@ -14,7 +14,7 @@ work, is blocked. Grafana notices and calls the relay.
    the people who are there.
 3. **Grafana calls again** later, because the problem is still there. This time the message exists.
    The relay edits it with the latest value. Nobody is pinged again.
-4. **At 9:25 the problem ends.** The message turns green and says *Lasted 1 h 25 min*. A reply in its
+4. **At 9:25 the problem ends.** The message turns green and says _Lasted 1 h 25 min_. A reply in its
    thread gives the time, because Slack does not show when a message was edited.
 
 Grafana may send several alerts in one call. Each is handled on its own, so one that fails does not
@@ -22,14 +22,14 @@ stop the others.
 
 ### What it does in each case
 
-| The alert | Its message               | The relay                                                    |
-| --------- | ------------------------- | ------------------------------------------------------------ |
-| Firing    | Not there                 | Posts it                                                     |
-| Firing    | Red                       | Edits it with the new value, without a ping                  |
-| Resolved  | Red                       | Turns it green, then replies in its thread                   |
-| Resolved  | Green, reply missing      | Posts the missing reply                                      |
-| Resolved  | Not there                 | Posts a green message, so that the incident still has an end |
-| Either    | Green, reply posted       | Does nothing                                                 |
+| The alert | Its message          | The relay                                                    |
+| --------- | -------------------- | ------------------------------------------------------------ |
+| Firing    | Not there            | Posts it                                                     |
+| Firing    | Red                  | Edits it with the new value, without a ping                  |
+| Resolved  | Red                  | Turns it green, then replies in its thread                   |
+| Resolved  | Green, reply missing | Posts the missing reply                                      |
+| Resolved  | Not there            | Posts a green message, so that the incident still has an end |
+| Either    | Green, reply posted  | Does nothing                                                 |
 
 ## What makes two alerts the same incident
 
@@ -77,7 +77,7 @@ The relay tries again once, when it is safe:
 - **Slack says "too fast"** (429). The relay waits as long as Slack asks, then tries again. It gives up
   if Slack asks for more than 25 seconds.
 - **Nothing comes back**, after 10 seconds or because the connection failed. The relay tries again
-  half a second later, but never sends a *new* message twice if Slack may have received it. Two
+  half a second later, but never sends a _new_ message twice if Slack may have received it. Two
   messages for one incident is the problem it was built to solve.
 
 If it still fails, Grafana receives a `502` and may send the alert again later. The reply in the

@@ -6,15 +6,15 @@ A stateless relay between Grafana alerting and Slack: Grafana's webhook in, the 
 
 The manual is [`docs/README.md`](docs/README.md), the map, one row per page. Start there, and link into it rather than copying out of it. `README.md` is the front door.
 
-| Working on                                                  | Read                              |
-| ----------------------------------------------------------- | --------------------------------- |
-| Why the relay exists, the lookup, the failures              | `docs/concepts/architecture.md`   |
-| Toolchain, the loop, the gate, where a new file goes        | `docs/guides/develop.md`          |
-| The module tests, the api specs, the Slack fake             | `docs/guides/test.md`             |
-| CI, the image, the deployment, the URL Grafana calls        | `docs/guides/release.md`          |
-| Env vars, the Slack app, the secrets                        | `docs/reference/configuration.md` |
+| Working on                                                   | Read                              |
+| ------------------------------------------------------------ | --------------------------------- |
+| Why the relay exists, the lookup, the failures               | `docs/concepts/architecture.md`   |
+| Toolchain, the loop, the gate, where a new file goes         | `docs/guides/develop.md`          |
+| The module tests, the api specs, the Slack fake              | `docs/guides/test.md`             |
+| CI, the image, the deployment, the URL Grafana calls         | `docs/guides/release.md`          |
+| Env vars, the Slack app, the secrets                         | `docs/reference/configuration.md` |
 | What each part of a Slack message is, and its Grafana source | `docs/reference/message.md`       |
-| Routes and the status codes Grafana reads                   | `docs/reference/http-api.md`      |
+| Routes and the status codes Grafana reads                    | `docs/reference/http-api.md`      |
 
 ## Standing rule
 

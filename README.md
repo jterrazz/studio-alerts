@@ -75,10 +75,10 @@ see it turn green.
 
 This service watches itself too. If one of these two warnings reached you:
 
-| Alert                | It means                                               | Do this                                                                        |
-| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `relay-answers`      | The service does not answer                            | Look at its last deploy and its logs                                           |
-| `deliveries-succeed` | An alert did not reach Slack in the last 15 minutes    | Check the network, that the bot is still in both channels, and Slack's limits  |
+| Alert                | It means                                            | Do this                                                                       |
+| -------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `relay-answers`      | The service does not answer                         | Look at its last deploy and its logs                                          |
+| `deliveries-succeed` | An alert did not reach Slack in the last 15 minutes | Check the network, that the bot is still in both channels, and Slack's limits |
 
 Before you call it over, wait for a new alert to go through. An incident that ended during
 the outage may have no green message: compare with Grafana.
@@ -89,10 +89,10 @@ the signal stops.
 
 ## Find your way
 
-| You want to                               | Read                                               |
-| ----------------------------------------- | -------------------------------------------------- |
-| Follow one incident from start to end     | [Architecture](docs/concepts/architecture.md)      |
-| Know what each part of a message is for   | [The message](docs/reference/message.md)           |
-| Set a variable, or create the Slack app   | [Configuration](docs/reference/configuration.md)   |
-| Change something                          | [Develop](docs/guides/develop.md)                  |
-| See every page                            | [The map](docs/README.md)                          |
+| You want to                             | Read                                             |
+| --------------------------------------- | ------------------------------------------------ |
+| Follow one incident from start to end   | [Architecture](docs/concepts/architecture.md)    |
+| Know what each part of a message is for | [The message](docs/reference/message.md)         |
+| Set a variable, or create the Slack app | [Configuration](docs/reference/configuration.md) |
+| Change something                        | [Develop](docs/guides/develop.md)                |
+| See every page                          | [The map](docs/README.md)                        |
