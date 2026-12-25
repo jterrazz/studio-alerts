@@ -2,7 +2,7 @@
     "name": "studio-alerts",
     "version": "1.0.0",
     "private": true,
-    "author": "Jean-Baptiste Terrazzoni <contact@jterrazz.com>",
+    "author": "Jean-Baptiste Terrazzoni <me@jterrazz.com>",
     "type": "module",
     "scripts": {
         "build": "bun build --compile --aot --trim src/index.ts --outfile dist/server",
