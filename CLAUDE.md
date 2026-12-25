@@ -1,8 +1,5 @@
 # Agent brief: studio-alerts
 
-**Read [the constitution](CONSTITUTION.md) first.** It says what the maintainer expects of this project, and it wins
-over the code and every other page. Never edit it: when a task goes against it, stop and ask.
-
 A stateless relay between Grafana alerting and Slack: Grafana's webhook in, the Slack Web API out, one message per incident that turns green when it resolves. This file **routes**; it does not restate what the manual already says.
 
 ## Where knowledge lives (route here first)
