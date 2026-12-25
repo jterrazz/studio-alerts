@@ -11,7 +11,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@jterrazz/documentation": "^1.0.0",
+        "@jterrazz/documentation": "^1.1.0",
         "@jterrazz/test": "^19.3.0",
         "@jterrazz/typescript": "^13.0.0",
         "@opentelemetry/api": "1.10.0",
@@ -186,7 +186,7 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@jterrazz/documentation": ["@jterrazz/documentation@1.0.0", "", { "dependencies": { "github-markdown-css": "5.9.0", "marked": "^18.0.0", "rumdl": "0.3.0", "yaml": "^2.9.1" }, "peerDependencies": { "@jterrazz/typescript": "^13.0.0", "playwright": "^1.63.0" }, "optionalPeers": ["playwright"], "bin": { "documentation": "dist/documentation.js" } }, "sha512-e3zJtDNPaldPVPDTctD3ZK4xb7Lp118d0Vei36Cy+/rS3UmkvzKmz7+oXMzHQnnUB80nw+2yK2xTHeM8aymKnA=="],
+    "@jterrazz/documentation": ["@jterrazz/documentation@1.1.0", "", { "dependencies": { "github-markdown-css": "5.9.0", "marked": "^18.0.0", "rumdl": "0.3.0", "yaml": "^2.9.1" }, "peerDependencies": { "@jterrazz/typescript": "^13.0.0", "playwright": "^1.63.0" }, "optionalPeers": ["playwright"], "bin": { "documentation": "dist/documentation.js" } }, "sha512-1nmMamkK2ilq2fLSZNn4cE1QsxbV94PF/hKqrcdPtJ8C9YIXIAkEghVjxWoA7mHLkIn2Zf10ktXl9aLqbR40hg=="],
 
     "@jterrazz/telemetry": ["@jterrazz/telemetry@2.0.0", "", { "dependencies": { "@opentelemetry/api": "^1.10.0", "@opentelemetry/api-logs": "^0.223.0", "@opentelemetry/context-async-hooks": "^3.2.0", "@opentelemetry/core": "^3.2.0", "@opentelemetry/exporter-logs-otlp-http": "^0.303.0", "@opentelemetry/exporter-metrics-otlp-http": "^0.303.0", "@opentelemetry/exporter-trace-otlp-http": "^0.303.0", "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0", "@opentelemetry/resources": "^3.2.0", "@opentelemetry/sdk-logs": "^3.2.0", "@opentelemetry/sdk-metrics": "^3.2.0", "@opentelemetry/sdk-trace": "^3.2.0", "@opentelemetry/semantic-conventions": "^1.45.0", "pino": "^10.4.0", "zod": "^4.6.7" } }, "sha512-g2/xcNuPTcrC0z4epExKTHkL9jE7J1mM+Ue34BJm7u8YkksiyWaqPcogxMkmlEtNjzT3hqsDJ8tg3EV9fC7upw=="],
 
