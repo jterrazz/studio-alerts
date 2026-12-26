@@ -93,7 +93,7 @@ the rest.
 ## Known advisories
 
 `bun audit` is read by hand; nothing runs it for you. `overrides` in `package.json` lifts `cross-spawn`,
-`minimatch`, `qs` and `semver`, which a development tool holds at a version with a known flaw. The mutation
+`minimatch` and `qs`, which a development tool holds at a version with a known flaw. The mutation
 tool asks for `minimatch` 10 and only 11 is repaired: it uses the matching alone, which 11 keeps. Remove an
 override once its parent has moved on.
 
