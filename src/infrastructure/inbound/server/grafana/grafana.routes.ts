@@ -12,7 +12,7 @@ export const createGrafanaRouter = (
 ) => {
     const app = new Hono();
 
-    app.post('/', async (c) => {
+    app.post(async (c) => {
         createTracer().setAttribute('http.route', '/grafana');
         const body: unknown = await c.req.json().catch(() => undefined);
         const alerts = alertsOf(body);

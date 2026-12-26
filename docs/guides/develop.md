@@ -90,6 +90,13 @@ Each call to Slack and to the outside monitor is measured, but its address and h
 one holds a token, the other is itself a secret. `GET /health` is not traced at all, since it would drown
 the rest.
 
+## Known advisories
+
+`bun audit` is read by hand; nothing runs it for you. `overrides` in `package.json` lifts `cross-spawn`,
+`minimatch` and `qs`, which a development tool holds at a version with a known flaw. The mutation
+tool asks for `minimatch` 10 and only 11 is repaired: it uses the matching alone, which 11 keeps. Remove an
+override once its parent has moved on.
+
 ## Next
 
 - [Test](test.md) shows where to add yours.
