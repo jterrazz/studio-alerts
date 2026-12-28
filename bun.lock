@@ -11,9 +11,9 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@jterrazz/documentation": "^1.2.1",
-        "@jterrazz/test": "^19.5.0",
-        "@jterrazz/typescript": "^13.2.0",
+        "@jterrazz/documentation": "^1.3.0",
+        "@jterrazz/test": "^19.5.1",
+        "@jterrazz/typescript": "^13.2.1",
         "@opentelemetry/api": "1.10.0",
         "@opentelemetry/sdk-trace": "3.2.0",
         "@types/bun": "^1.5.0",
@@ -190,13 +190,13 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@jterrazz/documentation": ["@jterrazz/documentation@1.2.1", "", { "dependencies": { "github-markdown-css": "5.9.0", "marked": "^18.4.1", "rumdl": "0.4.4", "yaml": "^2.9.1" }, "peerDependencies": { "@jterrazz/typescript": "^13.0.0", "playwright": "^1.63.0" }, "optionalPeers": ["playwright"], "bin": { "documentation": "dist/documentation.js" } }, "sha512-/fz7ThZqyhwm1UgUTzu7tWfMLhwoVfWe6oWcK+fPw0RaSH5f98lKkzMcJzYh/LHefII5Si2HpKLiDIhy04GtvQ=="],
+    "@jterrazz/documentation": ["@jterrazz/documentation@1.3.0", "", { "dependencies": { "github-markdown-css": "5.9.0", "marked": "^18.4.1", "rumdl": "0.4.4", "yaml": "^2.9.1" }, "peerDependencies": { "@jterrazz/typescript": "^13.0.0", "playwright": "^1.63.0" }, "optionalPeers": ["playwright"], "bin": { "documentation": "dist/documentation.js" } }, "sha512-r0lkZmEk6X3gQSAz5NPVy/SizAx0F93jos8BOZV7gEOkDOKRlR9kQuPxXvQb7TmWOPYWl/zR1tZaoUF5Kki15w=="],
 
     "@jterrazz/telemetry": ["@jterrazz/telemetry@2.0.0", "", { "dependencies": { "@opentelemetry/api": "^1.10.0", "@opentelemetry/api-logs": "^0.223.0", "@opentelemetry/context-async-hooks": "^3.2.0", "@opentelemetry/core": "^3.2.0", "@opentelemetry/exporter-logs-otlp-http": "^0.303.0", "@opentelemetry/exporter-metrics-otlp-http": "^0.303.0", "@opentelemetry/exporter-trace-otlp-http": "^0.303.0", "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0", "@opentelemetry/resources": "^3.2.0", "@opentelemetry/sdk-logs": "^3.2.0", "@opentelemetry/sdk-metrics": "^3.2.0", "@opentelemetry/sdk-trace": "^3.2.0", "@opentelemetry/semantic-conventions": "^1.45.0", "pino": "^10.4.0", "zod": "^4.6.7" } }, "sha512-g2/xcNuPTcrC0z4epExKTHkL9jE7J1mM+Ue34BJm7u8YkksiyWaqPcogxMkmlEtNjzT3hqsDJ8tg3EV9fC7upw=="],
 
-    "@jterrazz/test": ["@jterrazz/test@19.5.0", "", { "dependencies": { "@oxlint/plugins": "^1.99.0", "msw": "^3.0.13", "oxc-parser": "^0.164.0", "vitest-mock-extended": "^6.0.1", "yaml": "^2.9.1" }, "peerDependencies": { "@jterrazz/typescript": "^12.0.0 || ^13.0.0", "@vitest/browser-playwright": "*", "appium": "^3.0.0", "better-sqlite3": "^12.11.1 || ^13", "oxlint": "^1.85.0", "pg": "^8.22.0", "playwright": "1.63.0", "react": "^18 || ^19", "react-dom": "^18 || ^19", "redis": "^6.1.0", "testcontainers": "^12.0.4", "vite": "^6.4.0 || ^7 || ^8", "vitest": "^5.0.4", "vitest-browser-react": "^2.3.0", "webdriverio": "^9.30.0 || ^10.0.0" }, "optionalPeers": ["@vitest/browser-playwright", "appium", "better-sqlite3", "oxlint", "pg", "playwright", "react", "react-dom", "redis", "testcontainers", "vite", "vitest-browser-react", "webdriverio"] }, "sha512-JZPANiekNO04ro5iaAzv0NFRDuGLJErpbcl7QkTmUGMkjDN9D4kNZ2YXYIXhiP2J7r+5L/eojYmTqQRPodgP/A=="],
+    "@jterrazz/test": ["@jterrazz/test@19.5.1", "", { "dependencies": { "@oxlint/plugins": "^1.99.0", "msw": "^3.0.13", "oxc-parser": "^0.164.0", "vitest-mock-extended": "^6.0.1", "yaml": "^2.9.1" }, "peerDependencies": { "@jterrazz/typescript": "^12.0.0 || ^13.0.0", "@vitest/browser-playwright": "*", "appium": "^3.0.0", "better-sqlite3": "^12.11.1 || ^13", "oxlint": "^1.85.0", "pg": "^8.22.0", "playwright": "1.63.0", "react": "^18 || ^19", "react-dom": "^18 || ^19", "redis": "^6.1.0", "testcontainers": "^12.0.4", "vite": "^6.4.0 || ^7 || ^8", "vitest": "^5.0.4", "vitest-browser-react": "^2.3.0", "webdriverio": "^9.30.0 || ^10.0.0" }, "optionalPeers": ["@vitest/browser-playwright", "appium", "better-sqlite3", "oxlint", "pg", "playwright", "react", "react-dom", "redis", "testcontainers", "vite", "vitest-browser-react", "webdriverio"] }, "sha512-84sSbto0Ot2Y5kNsYM+WeMPrkAd9uXAngXJMPJqAcWjs+GlKYcGdc8a+IAgxd/fChxQimgi7pqUKrASTWG493w=="],
 
-    "@jterrazz/typescript": ["@jterrazz/typescript@13.2.0", "", { "dependencies": { "@arethetypeswrong/cli": "^0.18.5", "@ls-lint/ls-lint": "2.3.2", "@stryker-mutator/core": "^10.2.0", "@stryker-mutator/instrumenter": "^10.2.0", "@stryker-mutator/util": "^10.2.0", "@stryker-mutator/vitest-runner": "^10.2.0", "dependency-cruiser": "18.9.1", "eslint-plugin-perfectionist": "^5.14.0", "knip": "^6.58.0", "oxfmt": "0.84.0", "oxlint": "1.99.0", "publint": "^0.3.25", "tsdown": "0.23.12", "tsrs": "7.1.0", "typescript": "^6.0.0" }, "bin": { "typescript": "dist/typescript.js" } }, "sha512-xJOcdaxbN3rIeo6N73SLXis0h5Ki6Vs7R+CRh6BMdJkis4JrA34g7jlK2BWSYhp6N3lfpgnjkV8ovupi0XdKEQ=="],
+    "@jterrazz/typescript": ["@jterrazz/typescript@13.2.1", "", { "dependencies": { "@arethetypeswrong/cli": "^0.18.5", "@ls-lint/ls-lint": "2.3.2", "@stryker-mutator/core": "^10.2.0", "@stryker-mutator/instrumenter": "^10.2.0", "@stryker-mutator/util": "^10.2.0", "@stryker-mutator/vitest-runner": "^10.2.0", "dependency-cruiser": "18.9.1", "eslint-plugin-perfectionist": "^5.14.0", "knip": "^6.58.0", "oxfmt": "0.84.0", "oxlint": "1.99.0", "publint": "^0.3.25", "tsdown": "0.23.12", "tsrs": "7.1.0", "typescript": "^6.0.0" }, "bin": { "typescript": "dist/typescript.js" } }, "sha512-riyTT477J0Qc8WQp39JQKt36cwmu7A/YlMt2wZ/Cetes8kM7lci8Z/yEbsnU9ptT0OVOpQDjRMp9QyLqOZtL/Q=="],
 
     "@keyv/bigmap": ["@keyv/bigmap@1.3.1", "", { "dependencies": { "hashery": "^1.4.0", "hookified": "^1.15.0" }, "peerDependencies": { "keyv": "^5.6.0" } }, "sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ=="],
 
