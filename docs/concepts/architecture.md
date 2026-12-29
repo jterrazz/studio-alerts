@@ -130,7 +130,8 @@ and binds the message ID to these actions. `incident-channel.port.ts` describes 
 
 All parts are assembled in one file, `src/composition/compose.ts`, as
 [the composition root](https://github.com/jterrazz/package-typescript/blob/main/docs/concepts/the-composition-root.md)
-explains.
+explains. The process calls `app.start()` to open the configured listener. The Slack settings and
+heartbeat destination stay inside the graph.
 
 ## Next
 

@@ -22,9 +22,9 @@ type Ports = {
 };
 
 export type App = AsyncDisposable & {
-    configuration: Configuration;
-    logger: LoggerPort;
-    server: ServerPort;
+    logger: Pick<LoggerPort, 'info'>;
+    server: Pick<ServerPort, 'request'>;
+    start: () => Promise<void>;
 };
 
 /** Builds the app: the logger, the Slack client and the metrics unless handed in, the use case, and the server in front of it. */
@@ -43,7 +43,7 @@ export function compose(
         logger,
         metrics,
     );
-    const { heartbeatUrl } = configuration;
+    const { heartbeatUrl, http } = configuration;
     const server = new HonoServer(
         logger,
         relayAlerts,
@@ -64,8 +64,10 @@ export function compose(
         [Symbol.asyncDispose]: async () => {
             await server.stop();
         },
-        configuration,
         logger,
         server,
+        start: async () => {
+            await server.start(http);
+        },
     };
 }
