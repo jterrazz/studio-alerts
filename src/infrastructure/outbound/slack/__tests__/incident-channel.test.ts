@@ -19,13 +19,15 @@ const FIRST_PAGE = {
     query: { cursor: undefined, oldest: OLDEST },
 };
 
+const budget = new AbortController().signal;
+
 describe('slackIncidents', () => {
     test('a firing alert with no message for its incident is posted, pinging the channel', async () => {
         // Given - an empty channel
         const { relay, slack } = relayOver();
 
         // Then - one lookup, then one post that opens the incident
-        await expect(relay.execute([firingAlert()])).resolves.toStrictEqual({
+        await expect(relay.execute([firingAlert()], budget)).resolves.toStrictEqual({
             failed: 0,
             relayed: 1,
         });
@@ -44,7 +46,7 @@ describe('slackIncidents', () => {
         const { relay, slack } = relayOver({ mark: { ...MARK, status: 'firing' }, ts: POSTED_TS });
 
         // Then - the message updated in place, no new post
-        await expect(relay.execute([firingAlert()])).resolves.toStrictEqual({
+        await expect(relay.execute([firingAlert()], budget)).resolves.toStrictEqual({
             failed: 0,
             relayed: 1,
         });
@@ -73,7 +75,7 @@ describe('slackIncidents', () => {
             { ts: '1792915203.000100' },
         );
 
-        await relay.execute([firingAlert()]);
+        await relay.execute([firingAlert()], budget);
 
         // Then - none of them is the incident's: a new message opens it
         expect(slack.calls.at(-1)).toStrictEqual({
@@ -88,7 +90,7 @@ describe('slackIncidents', () => {
         const { relay, slack } = relayOver({ mark: { ...MARK, status: 'firing' }, ts: POSTED_TS });
 
         // Then - the message updated, then one reply in its thread
-        await expect(relay.execute([resolvedAlert()])).resolves.toStrictEqual({
+        await expect(relay.execute([resolvedAlert()], budget)).resolves.toStrictEqual({
             failed: 0,
             relayed: 1,
         });
@@ -125,7 +127,7 @@ describe('slackIncidents', () => {
             ts: POSTED_TS,
         });
 
-        await relay.execute([resolvedAlert()]);
+        await relay.execute([resolvedAlert()], budget);
 
         // Then - no second reply or edit
         expect(slack.calls).toStrictEqual([FIRST_PAGE]);
@@ -135,7 +137,7 @@ describe('slackIncidents', () => {
         // Given - an empty channel: the relay was down when the alert fired
         const { relay, slack } = relayOver();
 
-        await relay.execute([resolvedAlert()]);
+        await relay.execute([resolvedAlert()], budget);
 
         // Then - the resolved form, as a new message
         expect(slack.calls).toStrictEqual([
@@ -148,7 +150,7 @@ describe('slackIncidents', () => {
         // Given - the incident's message on the second page
         const { relay, slack } = buriedUnder(1);
 
-        await relay.execute([firingAlert()]);
+        await relay.execute([firingAlert()], budget);
 
         // Then - two pages read, then the message updated
         expect(slack.calls).toStrictEqual([
@@ -172,9 +174,9 @@ describe('slackIncidents', () => {
         slack.pageSize = 0;
 
         // When - the channel recovers before the webhook is retried
-        const failed = await relay.execute([firingAlert()]);
+        const failed = await relay.execute([firingAlert()], budget);
         slack.pageSize = 1;
-        const recovered = await relay.execute([firingAlert()]);
+        const recovered = await relay.execute([firingAlert()], budget);
 
         // Then - the failed lookup touched nothing and the retry edits the original message
         expect(failed).toStrictEqual({ failed: 1, relayed: 0 });
@@ -193,7 +195,7 @@ describe('slackIncidents', () => {
         // Given - the incident's message on the fifth page
         const { relay, slack } = buriedUnder(4);
 
-        await relay.execute([firingAlert()]);
+        await relay.execute([firingAlert()], budget);
 
         // Then - five pages read, and the message found
         expect(slack.calls.map(({ method }) => method)).toStrictEqual([
@@ -206,7 +208,7 @@ describe('slackIncidents', () => {
         // Given - the incident's message on the sixth page
         const { relay, slack } = buriedUnder(5);
 
-        await relay.execute([firingAlert()]);
+        await relay.execute([firingAlert()], budget);
 
         // Then - five pages read, then a new message
         expect(slack.calls.map(({ method }) => method)).toStrictEqual([
@@ -223,7 +225,10 @@ describe('slackIncidents', () => {
         });
         slack.refuses = 'update';
 
-        const outcome = await relay.execute([firingAlert(), firingAlert({ fingerprint: 'other' })]);
+        const outcome = await relay.execute(
+            [firingAlert(), firingAlert({ fingerprint: 'other' })],
+            budget,
+        );
 
         // Then - one failed and logged, the other posted after it
         expect([outcome, logger.errors, slack.calls.at(-1)?.method]).toStrictEqual([
@@ -250,7 +255,7 @@ describe('slackIncidents', () => {
         );
         slack.pageSize = 1;
 
-        await relay.execute([firingAlert()]);
+        await relay.execute([firingAlert()], budget);
 
         // Then - one page read, then the message updated
         expect(slack.calls.map(({ method }) => method)).toStrictEqual(['readHistory', 'update']);
@@ -262,7 +267,7 @@ describe('slackIncidents', () => {
         slack.refuses = 'readHistory';
 
         // Then - the alert failed, and nothing written
-        await expect(relay.execute([firingAlert()])).resolves.toStrictEqual({
+        await expect(relay.execute([firingAlert()], budget)).resolves.toStrictEqual({
             failed: 1,
             relayed: 0,
         });
@@ -277,7 +282,7 @@ describe('slackIncidents', () => {
             labels: { alertname: 'Disk almost full', severity: 'warning' },
         });
 
-        await relay.execute([warning]);
+        await relay.execute([warning], budget);
 
         // Then - every call names the warning channel, the reply included
         expect(slack.calls).toStrictEqual([
@@ -314,7 +319,7 @@ describe('slackIncidents', () => {
             labels: { alertname: 'Disk almost full', severity: 'warning' },
         });
 
-        await relay.execute([firingAlert(), warning]);
+        await relay.execute([firingAlert(), warning], budget);
 
         // Then - the critical alert read and posted in its channel, the warning in its own
         expect(slack.calls.map(({ channel, method }) => [method, channel])).toStrictEqual([
@@ -331,7 +336,7 @@ describe('slackIncidents', () => {
             mark: { ...MARK, status: 'resolved' },
             ts: POSTED_TS,
         });
-        await relay.execute([firingAlert()]);
+        await relay.execute([firingAlert()], budget);
         // Then - verify the delivery outcome
         expect(slack.calls).toStrictEqual([FIRST_PAGE]);
     });
@@ -344,7 +349,7 @@ describe('slackIncidents', () => {
         });
         slack.refuses = 'post';
         // Then - verify the delivery outcome
-        await expect(relay.execute([resolvedAlert()])).resolves.toStrictEqual({
+        await expect(relay.execute([resolvedAlert()], budget)).resolves.toStrictEqual({
             failed: 1,
             relayed: 0,
         });
@@ -354,7 +359,7 @@ describe('slackIncidents', () => {
             logger,
             metrics,
         );
-        await restarted.execute([firingAlert(), resolvedAlert(), resolvedAlert()]);
+        await restarted.execute([firingAlert(), resolvedAlert(), resolvedAlert()], budget);
         expect(slack.calls.map((call) => call.method)).toStrictEqual([
             'readHistory',
             'update',
@@ -370,7 +375,10 @@ describe('slackIncidents', () => {
     test('simultaneous deliveries serialize the lookup and post', async () => {
         // Given - simultaneous deliveries serialize the lookup and post
         const { relay, slack } = relayOver();
-        await Promise.all([relay.execute([firingAlert()]), relay.execute([firingAlert()])]);
+        await Promise.all([
+            relay.execute([firingAlert()], budget),
+            relay.execute([firingAlert()], budget),
+        ]);
         // Then - verify the delivery outcome
         expect(slack.calls.map((call) => call.method)).toStrictEqual([
             'readHistory',

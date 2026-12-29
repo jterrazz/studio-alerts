@@ -35,7 +35,7 @@ interface RelayOutcome {
     relayed: number;
 }
 
-/** Turns each alert of a Grafana notification into the one Slack message of its incident: posted, refreshed, or resolved. */
+/** Opens, refreshes or resolves the message for each incident in a notification. */
 export class RelayAlertsUseCase {
     private readonly open: IncidentChannel;
     private readonly logger: Pick<LoggerPort, 'error'>;
@@ -54,9 +54,7 @@ export class RelayAlertsUseCase {
     private readonly active = new IncidentLocks();
 
     // invariant: Grafana can resend openings and resolutions at the next group interval.
-    // value: leave five seconds of the webhook timeout for transport and the response.
-    async execute(alerts: readonly Alert[]): Promise<RelayOutcome> {
-        const budget = AbortSignal.timeout(25_000);
+    async execute(alerts: readonly Alert[], budget: AbortSignal): Promise<RelayOutcome> {
         const channel = this.open(budget);
         let relayed = 0;
         const messages = messagesOf(alerts);

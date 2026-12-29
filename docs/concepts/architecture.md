@@ -89,8 +89,10 @@ a restart.
 Two limits remain. An incident that both starts and ends while Slack is down can leave no trace. And
 if Slack accepts a reply but its answer is lost, the reply can appear twice.
 
-The whole call must finish in 25 seconds, since Grafana stops listening after 30. Two calls about the
-same incident wait for each other, so they never post it twice.
+Grafana stops listening after 30 seconds. The webhook gives the relay 25 seconds, including the
+time spent waiting for an earlier call about the same incident. An expired call reports a failure
+and skips any queued work. A send in progress keeps its place until it settles, so a later lookup
+cannot run ahead of it.
 
 ## Who watches the watcher
 

@@ -33,7 +33,8 @@ export const createGrafanaRouter = (
             }
             return c.json({ relayed: 1 }, 200);
         }
-        const { failed, relayed } = await relayAlerts.execute(alerts);
+        // value: reserve five seconds of Grafana's 30-second timeout for transport and the response.
+        const { failed, relayed } = await relayAlerts.execute(alerts, AbortSignal.timeout(25_000));
         if (failed > 0) {
             return c.json({ failed, relayed }, 502);
         }

@@ -10,7 +10,34 @@ import type {
 import type { RelayMetricsPort } from '../../ports/outbound/metrics.port.js';
 import { RelayAlertsUseCase } from '../relay-alerts.use-case.js';
 
+const budget = new AbortController().signal;
+
 describe('RelayAlertsUseCase', () => {
+    test('a batch that cannot start leaves its incidents alone', async () => {
+        // Given - the webhook has used up its delivery time
+        const posted: string[] = [];
+        const channel: IncidentChannel = () => ({
+            async find(alert) {
+                return {
+                    status: 'absent',
+                    async post() {
+                        posted.push(alert.fingerprint);
+                    },
+                };
+            },
+        });
+        const relay = new RelayAlertsUseCase(
+            channel,
+            new NoopLoggerAdapter(),
+            mockOf<RelayMetricsPort>({ deep: false }),
+        );
+        const outcome = await relay.execute([firingAlert(), resolvedAlert()], AbortSignal.abort());
+
+        // Then - both deliveries can be retried later
+        expect(outcome).toStrictEqual({ failed: 2, relayed: 0 });
+        expect(posted).toStrictEqual([]);
+    });
+
     test('one failed delivery leaves later incidents and both outcomes visible', async () => {
         // Given - the first incident is unreadable but another has no message yet
         const posted: string[] = [];
@@ -29,10 +56,10 @@ describe('RelayAlertsUseCase', () => {
         });
         const metrics = mockOf<RelayMetricsPort>({ deep: false });
         const relay = new RelayAlertsUseCase(channel, new NoopLoggerAdapter(), metrics);
-        const outcome = await relay.execute([
-            firingAlert({ fingerprint: 'missing' }),
-            firingAlert({ fingerprint: 'other' }),
-        ]);
+        const outcome = await relay.execute(
+            [firingAlert({ fingerprint: 'missing' }), firingAlert({ fingerprint: 'other' })],
+            budget,
+        );
 
         // Then - one delivery failed and one reached its destination
         expect(outcome).toStrictEqual({ failed: 1, relayed: 1 });
@@ -69,10 +96,13 @@ describe('RelayAlertsUseCase', () => {
                 new NoopLoggerAdapter(),
                 mockOf<RelayMetricsPort>({ deep: false }),
             );
-        const first = await open().execute([resolvedAlert()]);
+        const first = await open().execute([resolvedAlert()], budget);
         const pending = { ...saved };
         available = true;
-        const resumed = await open().execute([firingAlert(), resolvedAlert(), resolvedAlert()]);
+        const resumed = await open().execute(
+            [firingAlert(), resolvedAlert(), resolvedAlert()],
+            budget,
+        );
         // Then - only the first successful resolution writes a reply
         expect(first).toStrictEqual({ failed: 1, relayed: 0 });
         expect(pending).toStrictEqual({ status: 'reply-pending', replies: 0 });
