@@ -1,7 +1,7 @@
 import { NoopLoggerAdapter } from '@jterrazz/telemetry';
 import { mockOf } from '@jterrazz/test';
 
-import { TestSlack } from '../../../../../specs/api/__setup__/slack.adapter.js';
+import { TestSlack } from '../../../../../specs/api/__setup__/slack-client.adapter.js';
 import type { RelayMetricsPort } from '../../../../application/ports/outbound/metrics.port.js';
 import { RelayAlertsUseCase } from '../../../../application/use-cases/relay-alerts.use-case.js';
 import { slackIncidents } from '../incident-channel.js';

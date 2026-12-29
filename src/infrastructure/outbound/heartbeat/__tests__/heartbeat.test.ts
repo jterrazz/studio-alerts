@@ -6,7 +6,7 @@ import {
 } from '@opentelemetry/sdk-trace';
 import { describe, expect, test, vi } from 'vitest';
 
-import { TestSlack } from '../../../../../specs/api/__setup__/slack.adapter.js';
+import { TestSlack } from '../../../../../specs/api/__setup__/slack-client.adapter.js';
 import { heartbeat } from '../heartbeat.js';
 
 const channels = { critical: 'critical', warning: 'warning' };

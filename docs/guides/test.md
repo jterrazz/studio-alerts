@@ -44,7 +44,7 @@ Each test prepares everything it needs, with no shared setup, so you can read it
 
 ### The Slack in memory
 
-`TestSlack`, in `specs/api/__setup__/slack.adapter.ts`, behaves like a small workspace:
+`TestSlack`, in `specs/api/__setup__/slack-client.adapter.ts`, behaves like a small workspace:
 
 | You write                     | It does                                                    |
 | ----------------------------- | ---------------------------------------------------------- |

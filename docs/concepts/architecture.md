@@ -118,8 +118,8 @@ src/
 │  ├─ use-cases/    post, edit or reply
 │  └─ ports/        what it needs
 ├─ infrastructure/
-│  ├─ inbound/      Grafana and the server
-│  └─ outbound/     Slack history, message rendering and the heartbeat
+│  ├─ inbound/      Grafana webhook
+│  └─ outbound/     Slack and heartbeat
 ├─ composition/     puts it together
 └─ index.ts         starts and stops it
 ```
