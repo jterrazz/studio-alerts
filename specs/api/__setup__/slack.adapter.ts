@@ -2,9 +2,10 @@ import type {
     HistoryPage,
     HistoryQuery,
     PostedMessage,
+    SlackClient,
     SlackMessage,
-    SlackPort,
-} from '../../../src/application/ports/outbound/slack.port.js';
+    SlackSession,
+} from '../../../src/infrastructure/outbound/slack/slack-client.js';
 
 /** One call the relay made to Slack, in the order it made them, with the channel it named. */
 export type SlackCall =
@@ -13,7 +14,7 @@ export type SlackCall =
     | { channel: string; method: 'readHistory'; query: HistoryQuery };
 
 /** A Slack workspace in memory: it records every call, serves each channel's messages newest first, and refuses on demand. */
-export class TestSlack implements SlackPort {
+export class TestSlack implements SlackClient {
     readonly calls: SlackCall[] = [];
     /** The method Slack refuses, as it would with `ok: false`; undefined while Slack answers. */
     refuses: SlackCall['method'] | undefined;
@@ -26,7 +27,7 @@ export class TestSlack implements SlackPort {
         this.channels.set(channel, [message, ...this.messagesOf(channel)]);
     }
 
-    forBatch(): SlackPort {
+    forBatch(): SlackSession {
         return this;
     }
 

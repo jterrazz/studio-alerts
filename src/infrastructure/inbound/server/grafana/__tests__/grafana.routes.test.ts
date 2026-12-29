@@ -1,13 +1,8 @@
-import { createLogger, createMetrics, OtelTracerAdapter } from '@jterrazz/telemetry';
+import { OtelTracerAdapter } from '@jterrazz/telemetry';
 import { describe, expect, test, vi } from 'vitest';
 
-import { TestSlack } from '../../../../../../specs/api/__setup__/slack.adapter.js';
-import type { RelayMetrics } from '../../../../../application/ports/outbound/metrics.port.js';
-import { RelayAlertsUseCase } from '../../../../../application/use-cases/relay-alerts.use-case.js';
 import { compose } from '../../../../../composition/compose.js';
 import { createGrafanaRouter } from '../grafana.routes.js';
-
-const channels = { critical: 'critical', warning: 'warning' };
 
 const heartbeatEvaluatedAgo = (seconds: number) => ({
     alerts: [
@@ -29,20 +24,20 @@ const heartbeatEvaluatedAgo = (seconds: number) => ({
 });
 
 const deliver = async (body: unknown, beat?: () => Promise<boolean>) => {
-    const slack = new TestSlack();
-    const relayAlerts = new RelayAlertsUseCase(
-        slack,
-        channels,
-        createLogger({ level: 'silent' }),
-        createMetrics<RelayMetrics>({ namespace: 'test' }),
-    );
+    const incidents: string[] = [];
+    const relayAlerts: Parameters<typeof createGrafanaRouter>[0] = {
+        async execute(alerts) {
+            incidents.push(...alerts.map((alert) => alert.fingerprint));
+            return { failed: 0, relayed: alerts.length };
+        },
+    };
     const response = await createGrafanaRouter(relayAlerts, beat).request('/', {
         body: JSON.stringify(body),
         method: 'POST',
     });
     const answer: unknown = await response.json();
 
-    return { answer, slack: slack.calls, status: response.status };
+    return { answer, incidents, status: response.status };
 };
 
 describe('createGrafanaRouter', () => {
@@ -71,7 +66,7 @@ describe('createGrafanaRouter', () => {
         const delivery = await deliver(heartbeatEvaluatedAgo(10), beat);
 
         // Then - one renewal, and no message for the readers of the channel
-        expect(delivery).toStrictEqual({ answer: { relayed: 1 }, slack: [], status: 200 });
+        expect(delivery).toStrictEqual({ answer: { relayed: 1 }, incidents: [], status: 200 });
         expect(beat).toHaveBeenCalledOnce();
     });
 
@@ -85,7 +80,7 @@ describe('createGrafanaRouter', () => {
         // Then - 400, and nothing leaves the relay
         expect(delivery).toStrictEqual({
             answer: { error: 'invalid heartbeat' },
-            slack: [],
+            incidents: [],
             status: 400,
         });
         expect(beat).not.toHaveBeenCalled();
@@ -96,7 +91,7 @@ describe('createGrafanaRouter', () => {
         const refused = vi.fn<() => Promise<boolean>>().mockResolvedValue(false);
         const unavailable = {
             answer: { error: 'heartbeat unavailable' },
-            slack: [],
+            incidents: [],
             status: 502,
         };
 

@@ -7,9 +7,9 @@ import type {
     HistoryPage,
     HistoryQuery,
     IncidentMark,
+    SlackClient,
     SlackMessage,
-    SlackPort,
-} from '../../../application/ports/outbound/slack.port.js';
+} from './slack-client.js';
 import { SlackError } from './slack-error.js';
 
 const API = 'https://slack.com/api';
@@ -45,7 +45,8 @@ const IDEMPOTENT_METHODS = new Set(['chat.update', 'conversations.history']);
 
 const answerSchema = z.object({ error: z.string().optional(), ok: z.boolean() });
 
-const postedSchema = z.object({ ts: z.string() });
+const messageId = z.string().trim().min(1);
+const postedSchema = z.object({ ts: messageId });
 
 const markSchema = z.object({
     event_payload: z.object({
@@ -56,11 +57,11 @@ const markSchema = z.object({
     event_type: z.literal(EVENT_TYPE),
 });
 
-const historyMessageSchema = z.object({ metadata: z.unknown().optional(), ts: z.string() });
+const historyMessageSchema = z.object({ metadata: z.unknown().optional(), ts: messageId });
 
 const historySchema = z.object({
     messages: z.array(historyMessageSchema),
-    response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
+    response_metadata: z.object({ next_cursor: z.string().trim().optional() }).optional(),
 });
 
 /** What the adapter reaches the network with: `fetch`, and the wait a rate limit asks for. */
@@ -80,7 +81,7 @@ const WEB_TRANSPORT: Transport = {
 };
 
 /** The Slack Web API over HTTPS with a bot token, writing to whichever channel each call names. */
-export class SlackWebApi implements SlackPort {
+export class SlackWebApi implements SlackClient {
     private readonly botToken: string;
     private readonly transport: Transport;
 

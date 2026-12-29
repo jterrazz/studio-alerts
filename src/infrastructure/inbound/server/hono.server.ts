@@ -19,7 +19,7 @@ export class HonoServer implements ServerPort {
 
     constructor(
         logger: LoggerPort,
-        relayAlerts: RelayAlertsUseCase,
+        relayAlerts: Pick<RelayAlertsUseCase, 'execute'>,
         beat?: () => Promise<boolean>,
     ) {
         this.logger = logger;

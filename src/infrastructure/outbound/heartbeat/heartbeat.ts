@@ -1,12 +1,12 @@
 import { traceHttpClient } from '@jterrazz/telemetry';
 
 import type { SlackChannels } from '../../../application/ports/inbound/configuration.port.js';
-import type { SlackPort } from '../../../application/ports/outbound/slack.port.js';
+import type { SlackClient } from '../slack/slack-client.js';
 
 // hazard: the heartbeat URL is a credential. Never attach it to an HTTP span or an error.
 export async function heartbeat(
     url: string,
-    slack: SlackPort,
+    slack: SlackClient,
     channels: SlackChannels,
     send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<boolean> {
