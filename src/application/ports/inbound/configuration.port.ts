@@ -14,8 +14,8 @@ export interface Configuration {
 /** The channel each severity's incidents live in; the bot must be a member of each. */
 export type SlackChannels = Readonly<Record<AlertSeverity, string>>;
 
-export interface SlackConfiguration {
-    /** The bot token, `xoxb-...`, of an app holding `chat:write` and the channels' history scope. */
+interface SlackConfiguration {
+    /** outside: Slack requires a bot token with `chat:write` and the history scope for each channel. */
     botToken: string;
     channels: SlackChannels;
 }

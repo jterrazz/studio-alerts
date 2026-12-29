@@ -15,8 +15,8 @@ export interface Alert {
     status: AlertStatus;
 }
 
-/** The Grafana pages an alert points to, each absent when Grafana sent none. */
-export interface AlertLinks {
+// outside: Grafana can omit any of these links.
+interface AlertLinks {
     dashboard?: string;
     panel?: string;
     silence?: string;
