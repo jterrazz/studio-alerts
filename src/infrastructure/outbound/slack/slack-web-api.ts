@@ -103,7 +103,7 @@ export class SlackWebApi implements SlackClient {
     async post(channel: string, message: SlackMessage, threadTs?: string): Promise<string> {
         const answer = await this.write('chat.postMessage', {
             ...wireOf(channel, message),
-            ...(threadTs === undefined ? {} : { thread_ts: threadTs }),
+            thread_ts: threadTs,
         });
 
         return postedSchema.parse(answer).ts;
@@ -149,18 +149,19 @@ export class SlackWebApi implements SlackClient {
     // when sending it twice is harmless; a later webhook can also repeat the batch.
     private async call(
         path: string,
-        { body, method }: { body?: string; method: 'GET' | 'POST' },
+        init: { method: 'GET' } | { method: 'POST'; body: string },
     ): Promise<unknown> {
         const name = path.split('?')[0] ?? path;
         const headers: Record<string, string> = {
             authorization: `Bearer ${this.botToken}`,
-            ...(body === undefined ? {} : { 'content-type': 'application/json; charset=utf-8' }),
+            ...(init.method === 'POST'
+                ? { 'content-type': 'application/json; charset=utf-8' }
+                : {}),
         };
         const request = async (): Promise<Response> =>
             await this.transport.fetch(`${API}/${path}`, {
-                ...(body === undefined ? {} : { body }),
+                ...init,
                 headers,
-                method,
                 signal: AbortSignal.any([this.budget, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
             });
         const send = async (): Promise<Response> => {

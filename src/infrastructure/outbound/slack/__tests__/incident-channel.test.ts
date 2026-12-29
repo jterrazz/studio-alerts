@@ -167,7 +167,7 @@ describe('slackIncidents', () => {
 
     test('a stalled history cannot turn an existing incident into a second opening', async () => {
         // Given - the incident exists but two empty pages send the reader to the same cursor
-        const { relay, slack } = relayOver({
+        const { logger, relay, slack } = relayOver({
             mark: { ...MARK, status: 'firing' },
             ts: POSTED_TS,
         });
@@ -180,6 +180,10 @@ describe('slackIncidents', () => {
 
         // Then - the failed lookup touched nothing and the retry edits the original message
         expect(failed).toStrictEqual({ failed: 1, relayed: 0 });
+        expect(logger.errors[0]?.meta?.error).toMatchObject({
+            name: 'SlackError',
+            message: 'Slack conversations.history failed: History cursor repeated',
+        });
         expect(recovered).toStrictEqual({ failed: 0, relayed: 1 });
         expect(slack.calls.filter((call) => call.method !== 'readHistory')).toStrictEqual([
             {

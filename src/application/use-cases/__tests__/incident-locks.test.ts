@@ -4,6 +4,21 @@ import { describe, expect, test } from 'vitest';
 import { IncidentLocks } from '../incident-locks.js';
 
 describe('IncidentLocks', () => {
+    test('an expired webhook leaves its incident immediately available', async () => {
+        // Given - the webhook lost its budget before this incident reached the queue
+        const locks = new IncidentLocks();
+        const calls: string[] = [];
+        const expired = locks.run('shop', AbortSignal.abort(), async () => {
+            calls.push('sent');
+            await Promise.resolve();
+        });
+
+        // Then - it never reserves the incident, even for one turn of the event loop
+        expect(locks.size).toBe(0);
+        await expect(expired).rejects.toThrow('aborted');
+        expect(calls).toStrictEqual([]);
+    });
+
     test('a waiting delivery expires without freeing the incident for the next one', async () => {
         // Given - a sender is still busy when the second webhook runs out of time
         const locks = new IncidentLocks();
@@ -61,7 +76,7 @@ describe('IncidentLocks', () => {
     });
 
     test('only the final holder releases the incident, including after a failure', async () => {
-        // Given - overlapping deliveries and one expired batch
+        // Given - two overlapping deliveries for one incident
         const locks = new IncidentLocks();
         const budget = new AbortController().signal;
         const gate = Promise.withResolvers<boolean>();
@@ -71,17 +86,11 @@ describe('IncidentLocks', () => {
         const next = locks.run('a', budget, async () => {
             await gate.promise;
         });
-        // Then - the second holder survives the refusal and the expired batch never delivers
+        // Then - the second holder survives the refusal until its own send settles
         await expect(first).rejects.toThrow('refusal');
         expect(locks.size).toBe(1);
         gate.resolve(true);
         await next;
-        expect(locks.size).toBe(0);
-        await expect(
-            locks.run('a', AbortSignal.abort(), async () => {
-                await Promise.resolve();
-            }),
-        ).rejects.toThrow('aborted');
         expect(locks.size).toBe(0);
     });
 });
