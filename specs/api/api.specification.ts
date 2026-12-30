@@ -4,7 +4,7 @@ import { afterAll } from 'vitest';
 
 import { compose } from '../../src/composition/compose.js';
 import type { App } from '../../src/composition/compose.js';
-import { TestSlack } from './__setup__/slack.adapter.js';
+import { TestSlack } from './__setup__/slack-client.adapter.js';
 
 export const testSlack = new TestSlack();
 

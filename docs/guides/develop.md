@@ -52,12 +52,14 @@ The message turns green, _Lasted 1 h 25 min_, and gets a reply in its thread.
 
 | To change                         | Open                                                                                    |
 | --------------------------------- | --------------------------------------------------------------------------------------- |
-| What a message says or looks like | `src/application/messages/alert-message.ts`                                             |
+| What a message says or looks like | `src/infrastructure/outbound/slack/alert-message.ts`                                    |
 | Its title, environment, duration  | `src/domain/alert/`                                                                     |
 | How several errors are grouped    | `src/domain/alert/notification.ts`                                                      |
 | When to post, edit or reply       | `src/application/use-cases/relay-alerts.use-case.ts`                                    |
+| What an incident can do           | `src/application/ports/outbound/incident-channel.port.ts`                               |
+| Finding the previous message      | `src/infrastructure/outbound/slack/incident-channel.ts`                                 |
 | A field read from Grafana         | `grafana-notification.ts` in `src/infrastructure/inbound/server/grafana/`, then `Alert` |
-| A call to Slack                   | `slack.port.ts`, `slack-web-api.ts`, and the false Slack in `specs/api/__setup__/`      |
+| A call to Slack                   | `slack-client.ts`, `slack-web-api.ts`, and the test channel in `specs/api/__setup__/`   |
 | A variable                        | `environment-configuration.ts`, then [Configuration](../reference/configuration.md)     |
 
 The purpose of each part of a message was

@@ -7,7 +7,7 @@ import { freshHeartbeat } from './heartbeat.js';
 
 /** The webhook Grafana's contact point calls: 200 once every alert reached Slack, 502 when one did not, which a later group notification may repeat. */
 export const createGrafanaRouter = (
-    relayAlerts: RelayAlertsUseCase,
+    relayAlerts: Pick<RelayAlertsUseCase, 'execute'>,
     beat?: () => Promise<boolean>,
 ) => {
     const app = new Hono();
@@ -33,7 +33,8 @@ export const createGrafanaRouter = (
             }
             return c.json({ relayed: 1 }, 200);
         }
-        const { failed, relayed } = await relayAlerts.execute(alerts);
+        // value: reserve five seconds of Grafana's 30-second timeout for transport and the response.
+        const { failed, relayed } = await relayAlerts.execute(alerts, AbortSignal.timeout(25_000));
         if (failed > 0) {
             return c.json({ failed, relayed }, 502);
         }

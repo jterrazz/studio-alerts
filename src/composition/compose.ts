@@ -4,27 +4,27 @@ import type { LoggerPort } from '@jterrazz/telemetry';
 import type { Configuration } from '../application/ports/inbound/configuration.port.js';
 import type { ServerPort } from '../application/ports/inbound/server.port.js';
 import type { RelayMetrics, RelayMetricsPort } from '../application/ports/outbound/metrics.port.js';
-import type { SlackPort } from '../application/ports/outbound/slack.port.js';
 import { RelayAlertsUseCase } from '../application/use-cases/relay-alerts.use-case.js';
 import { configurationFrom } from '../infrastructure/inbound/configuration/environment-configuration.js';
 import { HonoServer } from '../infrastructure/inbound/server/hono.server.js';
 import { heartbeat } from '../infrastructure/outbound/heartbeat/heartbeat.js';
+import { slackIncidents } from '../infrastructure/outbound/slack/incident-channel.js';
+import type { SlackClient } from '../infrastructure/outbound/slack/slack-client.js';
 import { SlackWebApi } from '../infrastructure/outbound/slack/slack-web-api.js';
 
 // invariant: the prefix of every metric the relay exports: `studio_alerts.deliveries` is written by
 // the collector as `studio_alerts_deliveries_total`.
 const METRICS_NAMESPACE = 'studio_alerts';
 
-/** The ports a caller may hand in place of the ones the app builds. */
-export type Ports = {
+type Ports = {
     metrics: RelayMetricsPort;
-    slack: SlackPort;
+    slack: SlackClient;
 };
 
 export type App = AsyncDisposable & {
-    configuration: Configuration;
-    logger: LoggerPort;
-    server: HonoServer & ServerPort;
+    logger: Pick<LoggerPort, 'info'>;
+    server: Pick<ServerPort, 'request'>;
+    start: () => Promise<void>;
 };
 
 /** Builds the app: the logger, the Slack client and the metrics unless handed in, the use case, and the server in front of it. */
@@ -39,12 +39,11 @@ export function compose(
     const metrics =
         overrides.metrics ?? createMetrics<RelayMetrics>({ namespace: METRICS_NAMESPACE });
     const relayAlerts = new RelayAlertsUseCase(
-        slack,
-        configuration.slack.channels,
+        slackIncidents(slack, configuration.slack.channels),
         logger,
         metrics,
     );
-    const { heartbeatUrl } = configuration;
+    const { heartbeatUrl, http } = configuration;
     const server = new HonoServer(
         logger,
         relayAlerts,
@@ -65,8 +64,10 @@ export function compose(
         [Symbol.asyncDispose]: async () => {
             await server.stop();
         },
-        configuration,
         logger,
         server,
+        start: async () => {
+            await server.start(http);
+        },
     };
 }

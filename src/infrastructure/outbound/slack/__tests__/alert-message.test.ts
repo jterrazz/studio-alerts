@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { firingAlert, resolvedAlert } from '../../../domain/alert/__tests__/alert.fixtures.js';
+import { firingAlert, resolvedAlert } from '../../../../domain/alert/__tests__/alert.fixtures.js';
 import { firingMessage, resolutionReply, resolvedMessage } from '../alert-message.js';
 
 const SINCE = '<!date^1792915200^{time} · {date_short_pretty}|2026-10-25T08:00:00.000Z>';

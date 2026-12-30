@@ -7,9 +7,9 @@ import type {
     HistoryPage,
     HistoryQuery,
     IncidentMark,
+    SlackClient,
     SlackMessage,
-    SlackPort,
-} from '../../../application/ports/outbound/slack.port.js';
+} from './slack-client.js';
 import { SlackError } from './slack-error.js';
 
 const API = 'https://slack.com/api';
@@ -45,7 +45,8 @@ const IDEMPOTENT_METHODS = new Set(['chat.update', 'conversations.history']);
 
 const answerSchema = z.object({ error: z.string().optional(), ok: z.boolean() });
 
-const postedSchema = z.object({ ts: z.string() });
+const messageId = z.string().trim().min(1);
+const postedSchema = z.object({ ts: messageId });
 
 const markSchema = z.object({
     event_payload: z.object({
@@ -56,11 +57,11 @@ const markSchema = z.object({
     event_type: z.literal(EVENT_TYPE),
 });
 
-const historyMessageSchema = z.object({ metadata: z.unknown().optional(), ts: z.string() });
+const historyMessageSchema = z.object({ metadata: z.unknown().optional(), ts: messageId });
 
 const historySchema = z.object({
     messages: z.array(historyMessageSchema),
-    response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
+    response_metadata: z.object({ next_cursor: z.string().trim().optional() }).optional(),
 });
 
 /** What the adapter reaches the network with: `fetch`, and the wait a rate limit asks for. */
@@ -80,7 +81,7 @@ const WEB_TRANSPORT: Transport = {
 };
 
 /** The Slack Web API over HTTPS with a bot token, writing to whichever channel each call names. */
-export class SlackWebApi implements SlackPort {
+export class SlackWebApi implements SlackClient {
     private readonly botToken: string;
     private readonly transport: Transport;
 
@@ -102,7 +103,7 @@ export class SlackWebApi implements SlackPort {
     async post(channel: string, message: SlackMessage, threadTs?: string): Promise<string> {
         const answer = await this.write('chat.postMessage', {
             ...wireOf(channel, message),
-            ...(threadTs === undefined ? {} : { thread_ts: threadTs }),
+            thread_ts: threadTs,
         });
 
         return postedSchema.parse(answer).ts;
@@ -148,18 +149,19 @@ export class SlackWebApi implements SlackPort {
     // when sending it twice is harmless; a later webhook can also repeat the batch.
     private async call(
         path: string,
-        { body, method }: { body?: string; method: 'GET' | 'POST' },
+        init: { method: 'GET' } | { method: 'POST'; body: string },
     ): Promise<unknown> {
         const name = path.split('?')[0] ?? path;
         const headers: Record<string, string> = {
             authorization: `Bearer ${this.botToken}`,
-            ...(body === undefined ? {} : { 'content-type': 'application/json; charset=utf-8' }),
+            ...(init.method === 'POST'
+                ? { 'content-type': 'application/json; charset=utf-8' }
+                : {}),
         };
         const request = async (): Promise<Response> =>
             await this.transport.fetch(`${API}/${path}`, {
-                ...(body === undefined ? {} : { body }),
+                ...init,
                 headers,
-                method,
                 signal: AbortSignal.any([this.budget, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
             });
         const send = async (): Promise<Response> => {

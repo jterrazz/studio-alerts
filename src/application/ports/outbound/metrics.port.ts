@@ -7,4 +7,4 @@ export type RelayMetrics = TelemetryBaseMetrics & {
     deliveries: { outcome: 'failed' | 'ok' };
 };
 
-export type RelayMetricsPort = MetricsPort<RelayMetrics>;
+export type RelayMetricsPort = Pick<MetricsPort<RelayMetrics>, 'counter'>;

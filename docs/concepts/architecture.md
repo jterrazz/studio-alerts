@@ -49,7 +49,9 @@ fingerprint, the start time and the state. To find a message, the relay reads th
 - **It stops after a thousand messages**, five pages of 200. Beyond that, it treats the incident as
   new. An alert channel with a thousand messages in one incident has a bigger problem.
 
-A restart, a new version or a second copy of the service loses nothing. There is nothing to lose.
+If the same cursor comes back twice, the relay stops and reports a failed delivery. An incomplete
+lookup could otherwise open a duplicate incident. The adapter also rejects a missing or blank
+message ID. After a restart, the next notification reads the channel again.
 
 ## Two channels, because two behaviours
 
@@ -87,8 +89,10 @@ a restart.
 Two limits remain. An incident that both starts and ends while Slack is down can leave no trace. And
 if Slack accepts a reply but its answer is lost, the reply can appear twice.
 
-The whole call must finish in 25 seconds, since Grafana stops listening after 30. Two calls about the
-same incident wait for each other, so they never post it twice.
+Grafana stops listening after 30 seconds. The webhook gives the relay 25 seconds, including the
+time spent waiting for an earlier call about the same incident. An expired call reports a failure
+and skips any queued work. A send in progress keeps its place until it settles, so a later lookup
+cannot run ahead of it.
 
 ## Who watches the watcher
 
@@ -111,18 +115,23 @@ drop the alerts it is handling.
 src/
 ├─ domain/          what an alert is
 ├─ application/     what to do with it
-│  ├─ messages/     how it looks
 │  ├─ use-cases/    post, edit or reply
 │  └─ ports/        what it needs
-├─ infrastructure/  Grafana and Slack
+├─ infrastructure/
+│  ├─ inbound/      Grafana webhook
+│  └─ outbound/     Slack and heartbeat
 ├─ composition/     puts it together
 └─ index.ts         starts and stops it
 ```
 
-The middle knows nothing of Slack's format or Grafana's. That is what lets the tests replace Slack with
-one that lives in memory. All parts are assembled in one file, `src/composition/compose.ts`, as
+The use case works with a message for one incident. An absent message can be posted. An existing
+message can be edited or receive a reply. The Slack adapter chooses the channel, follows history,
+and binds the message ID to these actions. `incident-channel.port.ts` describes this contract.
+
+All parts are assembled in one file, `src/composition/compose.ts`, as
 [the composition root](https://github.com/jterrazz/package-typescript/blob/main/docs/concepts/the-composition-root.md)
-explains.
+explains. The process calls `app.start()` to open the configured listener. The Slack settings and
+heartbeat destination stay inside the graph.
 
 ## Next
 

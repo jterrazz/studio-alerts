@@ -1,15 +1,11 @@
-import { environmentOf } from '../../domain/alert/alert-environment.js';
-import { titleOf } from '../../domain/alert/alert-title.js';
-import { incidentOf, severityOf } from '../../domain/alert/alert.js';
-import type { Alert, AlertSeverity } from '../../domain/alert/alert.js';
-import { durationBetween } from '../../domain/alert/incident-duration.js';
-import type {
-    MrkdwnText,
-    SlackBlock,
-    SlackButton,
-    SlackMessage,
-} from '../ports/outbound/slack.port.js';
+import type { IncidentStatus } from '../../../application/ports/outbound/incident-channel.port.js';
+import { environmentOf } from '../../../domain/alert/alert-environment.js';
+import { titleOf } from '../../../domain/alert/alert-title.js';
+import { incidentOf, severityOf } from '../../../domain/alert/alert.js';
+import type { Alert, AlertSeverity } from '../../../domain/alert/alert.js';
+import { durationBetween } from '../../../domain/alert/incident-duration.js';
 import { escapeMrkdwn, slackDate } from './mrkdwn.js';
+import type { MrkdwnText, SlackBlock, SlackButton, SlackMessage } from './slack-client.js';
 
 // value: Slack's own brand red, yellow and green, the colours its users already read as down, degraded, fine.
 const COLOURS = { critical: '#E01E5A', resolved: '#2EB67D', warning: '#ECB22E' } as const;
@@ -51,7 +47,10 @@ export function firingMessage(alert: Alert, { firstPost }: { firstPost: boolean 
 }
 
 /** The message an incident ends as: green, how long it lasted, and the links still worth opening. */
-export function resolvedMessage(alert: Alert): SlackMessage {
+export function resolvedMessage(
+    alert: Alert,
+    status: Exclude<IncidentStatus, 'firing'> = 'resolved',
+): SlackMessage {
     const title = escapeMrkdwn(titleOf(alert));
     const start = slackDate(alert.startsAt, '{time}');
     const end = slackDate(alert.endsAt, '{time}');
@@ -64,7 +63,7 @@ export function resolvedMessage(alert: Alert): SlackMessage {
 
     return {
         attachment: { blocks, color: COLOURS.resolved, fallback: `🟢 Resolved · ${title}` },
-        mark: { ...incidentOf(alert), status: 'resolved' },
+        mark: { ...incidentOf(alert), status },
         text: '',
     };
 }

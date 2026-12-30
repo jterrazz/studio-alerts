@@ -1,42 +1,10 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import type { SlackAttachment } from '../../../../application/ports/outbound/slack.port.js';
+import type { SlackAttachment } from '../slack-client.js';
 import { SlackError } from '../slack-error.js';
 import { SlackWebApi } from '../slack-web-api.js';
 import type { Transport } from '../slack-web-api.js';
-
-type Sent = { body: unknown; headers: unknown; method: unknown; signal: boolean; url: unknown };
-
-function slackAnswering(...replies: (Error | Response)[]) {
-    const sent: Sent[] = [];
-    const waited: number[] = [];
-    const transport: Transport = {
-        fetch: async (url, init) => {
-            sent.push({
-                body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
-                headers: init?.headers,
-                method: init?.method,
-                signal: init?.signal instanceof AbortSignal,
-                url: typeof url === 'string' ? url : null,
-            });
-            const reply = replies.shift();
-            if (reply === undefined) {
-                throw new Error('no reply left');
-            }
-            if (reply instanceof Error) {
-                throw reply;
-            }
-            return await Promise.resolve(reply);
-        },
-        wait: async (milliseconds) => {
-            waited.push(milliseconds);
-            await Promise.resolve();
-        },
-    };
-    const slack = new SlackWebApi('xoxb-test', transport);
-
-    return { sent, slack, waited };
-}
+import { slackAnswering } from './slack-web-api.fixtures.js';
 
 const ok = (body: Record<string, unknown> = {}): Response => Response.json({ ok: true, ...body });
 
@@ -78,6 +46,17 @@ const HISTORY_URL =
     'https://slack.com/api/conversations.history?channel=C0ALERTS&include_all_metadata=true&limit=200';
 
 describe('SlackWebApi', () => {
+    test('blank message identifiers cannot acknowledge a post or identify an edit', async () => {
+        // Given - both a new post and a history page report success without a usable timestamp
+        const { slack } = slackAnswering(ok({ ts: '' }), ok({ messages: [{ ts: '  ' }] }));
+
+        // Then - neither result can direct a later reply to a real message
+        await expect(slack.post('alerts', { text: 'Health check' })).rejects.toThrow('ts');
+        await expect(
+            slack.readHistory('alerts', { cursor: undefined, oldest: 10 }),
+        ).rejects.toThrow('ts');
+    });
+
     test('a post carries the text, the attachment and the incident as metadata, and resolves to the ts', async () => {
         // Given - a Slack that accepts the post
         const { sent, slack } = slackAnswering(ok({ ts: '1792915201.000100' }));
